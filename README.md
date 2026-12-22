@@ -1,0 +1,42 @@
+# Git quiz
+
+Ten Git questions at a time, with GitHub sign-in, saved progress and a leaderboard. Vercel hosts it and Neon stores the data.
+
+## Put it online
+
+1. **GitHub:** push this folder to a new repository.
+2. **Vercel:** choose Add New > Project, import the repository and deploy. Practice mode works right away.
+3. **Neon:** in the Vercel project, open Storage, create a Neon database and connect it to the project. This sets `DATABASE_URL`.
+4. **GitHub sign-in:** in GitHub, go to Settings > Developer settings > OAuth Apps > New OAuth App.
+   - Homepage URL: `https://YOUR-SITE.vercel.app`
+   - Authorization callback URL: `https://YOUR-SITE.vercel.app/api/auth/callback/github`
+5. **Environment variables:** in the Vercel project settings, add these for Production:
+   - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, from the OAuth app
+   - `BETTER_AUTH_SECRET`, a random string of 32 or more characters from a password manager
+6. **Redeploy** from the Deployments tab. The build creates the tables.
+
+Sign-in works on your main address only, not on preview deployments. If you add a custom domain, update both URLs in the OAuth app and redeploy.
+
+## Run it on your computer
+
+Needs Node 22 or later and a database, such as a separate Neon branch.
+
+    npm install
+    cp .env.example .env    # then fill it in
+    npm run migrate
+    npm run dev
+
+GitHub allows one callback URL per OAuth app, so make a second app for `http://localhost:3000/api/auth/callback/github`.
+
+## Where things are
+
+| File | What it does |
+|---|---|
+| `public/index.html` | The whole page |
+| `api/index.js` | Every API route |
+| `lib/quiz.js` | Rounds, answer checking and leaderboard queries |
+| `lib/questions.js` | The questions. Only add to the end, since saved answers refer to positions |
+| `lib/auth.js` | GitHub sign-in, using Better Auth |
+| `schema.sql`, `migrate.js` | Tables, created during each production build |
+
+Answers are checked on the server, so nobody can post a made-up score. They can still look answers up.

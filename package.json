@@ -1,0 +1,18 @@
+{
+  "name": "git-quiz",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node migrate.js",
+    "dev": "node --env-file=.env dev.js",
+    "migrate": "node --env-file=.env migrate.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^4.0.7",
+    "better-auth": "^1.7.31",
+    "pg": "^8.23.1"
+  }
+}

@@ -1,0 +1,58 @@
+// Every /api request lands here (see vercel.json).
+import { auth, siteUrl } from "../lib/auth.js";
+import * as quiz from "../lib/quiz.js";
+
+const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
+const fail = (status, error) => json({ error }, status);
+const int = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+async function handle(req) {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/$/, "");
+  if (path.startsWith("auth/")) return auth ? auth.handler(req) : fail(503, "Sign-in isn't set up yet");
+
+  const route = `${req.method} ${path}`;
+  if (route === "GET practice") {
+    const level = Number(url.searchParams.get("level") || 0);
+    return int(level, 3) ? json(quiz.practice(level)) : fail(400, "Unknown level");
+  }
+
+  const user = auth ? (await auth.api.getSession({ headers: req.headers }))?.user : null;
+  if (route === "GET state") {
+    const [round, best] = user ? await Promise.all([quiz.current(user.id), quiz.best(user.id)]) : [null, {}];
+    return json({ ready: Boolean(auth), user: user ? { name: user.name, image: user.image } : null, round, best });
+  }
+  if (route === "GET board") {
+    return auth ? json(await quiz.board(user?.id, url.searchParams.get("span") !== "all")) : fail(503, "The leaderboard isn't set up yet");
+  }
+
+  if (!["POST round", "POST answer", "DELETE me"].includes(route)) return fail(404, "Not found");
+  if (!user) return fail(401, "Sign in first");
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(siteUrl).origin) return fail(403, "Wrong site");
+
+  if (route === "DELETE me") {
+    await quiz.forget(user.id);
+    return json({ ok: true });
+  }
+  const body = await req.json().catch(() => null);
+  if (!body) return fail(400, "Expected JSON");
+  if (route === "POST round") {
+    return int(body.level, 3) ? json(await quiz.start(user.id, body.level, body.retry === true)) : fail(400, "Unknown level");
+  }
+  if (!UUID.test(body.round) || !int(body.n, 99) || !int(body.pick, 3)) return fail(400, "Bad answer");
+  const item = await quiz.answer(user.id, body.round, body.n, body.pick);
+  return item ? json(item) : fail(409, "That question was already answered");
+}
+
+export default {
+  async fetch(req) {
+    try {
+      return await handle(req);
+    } catch (e) {
+      console.error(e);
+      return fail(500, "Something went wrong");
+    }
+  },
+};

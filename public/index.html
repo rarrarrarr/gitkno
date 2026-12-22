@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Git knowledge quiz</title>
+<meta name="description" content="Ten Git questions at a time, from basics to internals. Sign in with GitHub to save progress and join the leaderboard.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f4623f'/%3E%3Cpath d='M5 11h22M9 11c6 0 4 11 10 11' stroke='%231d0a05' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%231d0a05'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a100d);--ink:light-dark(#1d0a05,#fbeee9);--soft:light-dark(#f6efec,#2b1c17);--line:light-dark(#cdbbb4,#5d443b);--go:light-dark(#08703f,#5fd699);--gobg:light-dark(#dcf5e6,#113322);--no:light-dark(#b01c2e,#ff9a9a);--nobg:light-dark(#fde3e4,#471a1e);--hot:#f4623f;--dark:#1d0a05}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.in{max-width:720px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--hot);color:var(--dark);padding-block:18px 12px}
+h1{font-size:clamp(32px,8vw,48px);font-weight:800;line-height:1.05;margin:0 0 12px}
+#top{display:flex;gap:12px;justify-content:space-between;align-items:start}
+#in{flex:none;border:2px solid var(--dark);border-radius:10px;background:none;font-size:15px;font-weight:600;padding:0 14px}
+#lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:2px solid var(--dark);border-radius:10px;overflow:hidden}
+#lv button{border:0;background:none;padding:0 2px;font-size:15px;font-weight:600}
+#lv button+button{border-left:2px solid var(--dark)}
+#lv [aria-pressed=true]{background:var(--dark);color:#fff}
+#lv :focus-visible{outline:3px solid #fff;outline-offset:-5px}
+#g{display:block;width:100%;height:128px;margin-top:8px}
+#g text{font:600 13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--dark)}
+</style>
+<header><div class="in">
+<div id="top"><h1>Git knowledge quiz</h1><button id="in" hidden>Sign in</button></div>
+<div id="lv" role="group" aria-label="Difficulty"></div>
+<svg id="g" role="img" aria-label="Your answers as a commit graph"></svg>
+</div></header>
+<style>
+main{padding-block:20px 40px}
+#n{margin:0;display:flex;justify-content:space-between;font-size:15px}
+h2{font-size:23px;line-height:1.25;font-weight:600;margin:8px 0 16px}
+h2 code{font-size:.88em}
+pre{background:var(--soft);padding:12px 14px;border-radius:10px;overflow-x:auto;margin:0 0 16px;font-size:14px}
+#o{display:grid;gap:10px}
+#o button{text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:54px}
+#o button:disabled{cursor:default;color:var(--ink);opacity:.6}
+#o .y,#o .x{opacity:1!important;font-weight:600}
+#o .y{background:var(--gobg);border-color:var(--go)}
+#o .x{background:var(--nobg);border-color:var(--no)}
+#w{margin-top:18px;scroll-margin:16px}
+#w b{font-size:20px}#w p{margin:4px 0 16px}
+#s{margin:20px 0 0;font-size:15px}
+#b{margin-top:44px;border-top:3px solid var(--ink);padding-top:18px}
+#b h2{font-size:26px;font-weight:800;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:0 4px;font-size:15px;font-weight:600}
+.tab[aria-pressed=true]{border-color:var(--hot)}
+#bl{list-style:none;margin:8px 0;padding:0}
+#bl li{display:grid;grid-template-columns:2em 32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-top:1px solid var(--line)}
+#bl img{width:32px;height:32px;border-radius:50%;background:var(--soft);display:block}
+#bl .me{background:var(--soft);font-weight:600}
+#bl span{overflow:hidden;text-overflow:ellipsis}
+.fine{font-size:14px;margin:8px 0}
+#me button{background:none;border:0;text-decoration:underline;padding:0;font-size:15px}
+.big{width:100%;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;min-height:54px}
+.alt{background:none;color:var(--ink);border:2px solid var(--ink);margin-top:10px}
+#r h2{font-size:32px;font-weight:800;margin-top:0;line-height:1.1}
+#r h3{font-size:20px;margin:28px 0 4px}
+#r li{padding:14px 0;border-top:1px solid var(--line)}
+#r ul{list-style:none;padding:0;margin:0}
+#r li p{margin:4px 0 0}#r .a{color:var(--go);font-weight:600}
+</style>
+<main class="in">
+<section id="q"><p id="n"><span id="c"></span><span id="t"></span></p><h2 id="p"></h2><pre id="k" hidden></pre><div id="o"></div>
+<div id="w" aria-live="polite" hidden><b id="v"></b><p id="e"></p><button class="big" id="next"></button></div></section>
+<section id="r" hidden></section>
+<p id="s" role="status"></p>
+<section id="b"><div class="row"><h2>Leaderboard</h2><div><button class="tab" id="week" aria-pressed="true">This week</button> <button class="tab" id="all" aria-pressed="false">All time</button></div></div>
+<ol id="bl"></ol><p class="fine" id="bs"></p>
+<p class="fine">Each question you get right counts once: 1 point for basics, 2 for everyday, 3 for deep. Weeks start Monday, UTC. Retries don't score.</p></section>
+<div id="me" class="row" hidden><span id="who" class="fine"></span><button id="out">Sign out</button><button id="del">Delete my account</button></div>
+</main>
+<script type="module">
+const LEVELS=["Mixed","Basics","Everyday","Deep"],$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+// round.items[n].picked is null until answered. i is the question on screen.
+let user=null,ready=false,best={},round=null,i=0,busy=false,level=0,span="week";
+
+async function api(path,method="GET",body){
+  const r=await fetch("/api/"+path,{method,headers:body?{"content-type":"application/json"}:{},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok)throw Object.assign(new Error(d?.error||"Something went wrong"),{status:r.status});
+  return d;
+}
+const say=t=>{$("s").textContent=t};
+// Runs one request at a time and explains a failure in the page.
+async function run(fn){
+  if(busy)return;busy=true;say("");
+  try{await fn()}catch(e){
+    if(e.status===409){await load();say("You answered that one on another device, so here's where you are now.")}
+    else if(e.status===401){user=null;await load();say("You've been signed out. Sign in to pick up where you left off.")}
+    else say(e.status?e.message+". Try again.":"Can't reach the server. Check your connection and try again.");
+  }finally{busy=false}
+}
+const right=q=>q.picked!==null&&q.picked===q.right;
+const done=()=>round.items.filter(q=>q.picked!==null).length;
+function open(r){round=r;level=r.level;i=done();show()}
+async function load(){
+  const s=await api("state");
+  user=s.user;ready=s.ready;best=s.best;
+  $("in").hidden=!!user||!ready;$("me").hidden=!user;$("who").textContent=user?"Signed in as "+user.name:"";
+  if(s.round)open(s.round);
+  else if(user)open(await api("round","POST",{level}));
+  else if(!round||round.id)open(await api("practice?level="+level));
+}
+const fresh=async()=>open(user?await api("round","POST",{level}):await api("practice?level="+level));
+async function again(){
+  if(user)return open(await api("round","POST",{level,retry:true}));
+  open({...round,retry:true,items:round.items.filter(q=>!right(q)).map(q=>({...q,picked:null}))});
+}
+async function answer(p){
+  const q=round?.items[i];if(!q||q.picked!==null)return;
+  await run(async()=>{
+    if(round.id)round.items[i]=await api("answer","POST",{round:round.id,n:i,pick:p});else q.picked=p;
+    if(done()===round.items.length&&!round.retry)best[level]=Math.max(best[level]||0,round.items.filter(right).length);
+    show();$("next").focus({preventScroll:true});
+    $("w").scrollIntoView({block:"nearest",behavior:calm?"auto":"smooth"});
+    if(user&&done()===round.items.length)board();
+  });
+}
+function draw(){
+  const g=$("g"),W=g.clientWidth;if(!W||!round)return;
+  const T=round.items,n=T.length,k=done(),x=j=>16+(W-32)*(j+1)/n,A=42,B=90,end=Math.min(i,n-1);let a="",b="";
+  const ok=j=>right(T[j]);
+  a+=`<path d="M16 ${A}H${W-16}" stroke="#1d0a05" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 5"/><path d="M16 ${A}H${x(end)}" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
+  for(let j=0;j<n;j++){
+    const X=x(j),P=x(j-1),N=x(j+1);
+    if(j<k&&!ok(j)){
+      const m=(P+X)/2,c=(X+N)/2;
+      a+=`<path fill="none" stroke="#1d0a05" stroke-width="5" d="${j&&!ok(j-1)?`M${P} ${B}H${X}`:`M${P} ${A}C${m} ${A} ${m} ${B} ${X} ${B}`}"/>`;
+      if(j+1<n&&j+1<=i&&(j+1>=k||ok(j+1)))a+=`<path fill="none" stroke="#1d0a05" stroke-width="5" d="M${X} ${B}C${c} ${B} ${c} ${A} ${N} ${A}"/>`;
+      b+=`<circle cx="${X}" cy="${B}" r="9" fill="#1d0a05"/><path d="M${X-3} ${B-3}l6 6m0-6l-6 6" stroke="#fff" stroke-width="2"/>`;
+    }else if(j<k)b+=`<circle cx="${X}" cy="${A}" r="9" fill="#fff" stroke="#1d0a05" stroke-width="3"/>`;
+    else if(j===i)b+=`<circle cx="${X}" cy="${A}" r="9" fill="#f4623f" stroke="#1d0a05" stroke-width="3"/>`;
+    else b+=`<circle cx="${X}" cy="${A}" r="4" fill="#1d0a05" fill-opacity=".5"/>`;
+  }
+  const h=x(end),bad=k-T.filter(right).length;
+  b+=`<circle cx="16" cy="${A}" r="6" fill="#fff"/><text x="8" y="20">main</text>`;
+  if(h>80)b+=`<text x="${Math.min(h,W-22)}" y="20" text-anchor="middle">HEAD</text>`;
+  g.innerHTML=a+b+`<text x="8" y="122">${k-bad} on main, ${bad} branched off</text>`;
+}
+function show(){
+  $("lv").innerHTML=LEVELS.map((l,j)=>`<button data-l="${j}" aria-pressed="${j===level}">${l}</button>`).join("");
+  const n=round.items.length,fin=i>=n;$("q").hidden=fin;$("r").hidden=!fin;
+  if(fin)results();else{
+    const q=round.items[i],d=q.picked!==null;
+    $("c").textContent=`Question ${i+1} of ${n}`;$("t").textContent=LEVELS[q.level];
+    $("p").innerHTML=fmt(q.text);$("k").hidden=!q.code;$("k").textContent=q.code;
+    $("o").innerHTML=q.options.map((o,j)=>`<button data-j="${j}" ${d?"disabled":""} class="${d?(j===q.right?"y":j===q.picked?"x":""):""}">${fmt(o)}</button>`).join("");
+    $("w").hidden=!d;
+    if(d){$("v").textContent=right(q)?"Correct":"Not quite";$("v").style.color=right(q)?"var(--go)":"var(--no)";$("e").innerHTML=fmt(q.why);$("next").textContent=i===n-1?"See results":"Next question"}
+  }
+  draw();
+}
+function results(){
+  const n=round.items.length,miss=round.items.filter(q=>!right(q)),s=n-miss.length;
+  const note=round.retry?(miss.length?"A few are still loose. Go again?":"All your misses are merged back in."):s===n?"Clean history. Not a single stray branch.":"";
+  $("r").innerHTML=`<h2>${s} of ${n} landed on main</h2><p>${note}${best[level]!=null?` Best ${LEVELS[level]} round: ${best[level]} of 10.`:""}${!user&&ready?" Sign in to save your progress and join the leaderboard.":""}</p>
+  <button class="big" id="new">New round</button>${miss.length?`<button class="big alt" id="again">Retry the ${miss.length} you missed</button><h3>What you missed</h3><ul>${miss.map(q=>`<li>${fmt(q.text)}${q.code?` <code>${esc(q.code)}</code>`:""}<p class="a">${fmt(q.options[q.right])}</p><p>${fmt(q.why)}</p></li>`).join("")}</ul>`:""}`;
+}
+async function board(){
+  const want=span;
+  $("week").setAttribute("aria-pressed",want==="week");$("all").setAttribute("aria-pressed",want==="all");
+  if(!ready){$("bs").textContent="The leaderboard opens once sign-in is set up.";return}
+  try{
+    const rows=await api("board?span="+want);if(want!==span)return;
+    $("bl").innerHTML=rows.map(r=>`<li class="${r.me?"me":""}"><b>${+r.rank}</b>${/^https:\/\//.test(r.image||"")?`<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:"<i></i>"}<span>${esc(r.name)}${r.me?" (you)":""}</span><b>${+r.points}</b></li>`).join("");
+    $("bs").textContent=rows.length?"":"No scores yet. The first one is yours to take.";
+  }catch{$("bs").textContent="Couldn't load the leaderboard."}
+}
+async function signIn(){
+  const{url}=await api("auth/sign-in/social","POST",{provider:"github",callbackURL:"/",errorCallbackURL:"/"});
+  location.href=url;
+}
+const top_=()=>scrollTo(0,0);
+let sure=false;
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id!=="del"&&sure){sure=false;$("del").textContent="Delete my account"}
+  if(b.dataset.l)run(async()=>{const was=level;level=+b.dataset.l;try{await fresh()}catch(x){level=was;throw x}});
+  else if(b.dataset.j)answer(+b.dataset.j);
+  else if(b.id==="next"){if(!busy){i++;show();top_()}}
+  else if(b.id==="new")run(async()=>{await fresh();top_()});
+  else if(b.id==="again")run(async()=>{await again();top_()});
+  else if(b.id==="week"||b.id==="all"){span=b.id;board()}
+  else if(b.id==="in")run(signIn);
+  else if(b.id==="out")run(async()=>{await api("auth/sign-out","POST",{});round=null;await load();board();top_()});
+  else if(b.id==="del"){
+    if(!sure){sure=true;b.textContent="Tap again to delete everything";return}
+    run(async()=>{await api("me","DELETE");await api("auth/sign-out","POST",{}).catch(()=>{});round=null;await load();await board();sure=false;b.textContent="Delete my account";say("Your account and scores are deleted.");top_()});
+  }
+});
+addEventListener("keydown",e=>{if(/^[1-4]$/.test(e.key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey)answer(e.key-1)});
+// Coming back to the tab picks up answers given on another device.
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible"||!user||busy)return;
+  run(async()=>{const s=await api("state");if(s.user&&s.round&&(s.round.id!==round.id||s.round.items.filter(q=>q.picked!==null).length!==done())){best=s.best;open(s.round)}});
+});
+const ro=new ResizeObserver(draw);ro.observe($("g"));
+const failed=new URLSearchParams(location.search).has("error");
+if(failed)history.replaceState(null,"","/");
+run(async()=>{await load();board()}).then(()=>{if(failed)say("GitHub sign-in didn't finish. Try again.")});
+</script></body></html>
