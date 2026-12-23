@@ -52,4 +52,6 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 | `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
 | `schema.sql`, `migrate.ts` | Tables, created during each production build |
 
+Signed-out visitors see a leaderboard that can be up to 15 minutes old. That lets the database sleep, since Neon Free limits how long it can be awake each month. Signed-in users always see live scores.
+
 Answers are checked on the server, so nobody can post a made-up score. They can still look answers up.
