@@ -1,4 +1,5 @@
--- Safe to run on every deploy. Better Auth creates its own tables ("user", session, account) first.
+-- Better Auth creates its own tables ("user", session, account) first. "if not exists" is here because the first databases
+-- got these tables before migrations were recorded. Later migrations don't need it.
 create table if not exists round (
   id uuid primary key default gen_random_uuid(),
   user_id text not null references "user"(id) on delete cascade,

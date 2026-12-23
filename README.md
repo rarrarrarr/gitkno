@@ -51,6 +51,17 @@ This checks the questions, practice mode and what the page does when something f
 
 Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgres` and run `npm test` again. GitHub Actions runs everything on each pull request.
 
+## Changing the database
+
+Add a file to `migrations/` with the next number, such as `002_round-hints.sql`, and write the change in SQL. Each build runs the files that its database hasn't had yet, using [node-pg-migrate](https://salsita.github.io/node-pg-migrate/). If one fails, the whole run is undone and the deploy stops, so the live site stays as it was.
+
+- **Never edit a migration once it's on `main`.** Databases that already ran it won't run it again. Add a new one instead.
+- **Keep the live version working.** Migrations run during the build, while the old code is still in use. To remove or rename a column, first deploy code that doesn't use it, then remove it in a later pull request.
+- **Take a snapshot first** if the change touches existing data: in Neon, open the `gitkno` project, then Backup & Restore. The free plan keeps one manual snapshot, so delete the previous one first.
+- **Previews share one database.** If you edit a migration after its preview was built, or drop the branch, the preview database still has the old version. It only has made-up players, so run `drop schema public cascade; create schema public;` in the SQL Editor of the **`gitkno-preview`** project and redeploy the preview.
+
+Better Auth's tables aren't in here. It creates and updates them itself, just before these run.
+
 ## Where things are
 
 | File | What it does |
@@ -63,7 +74,7 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
 | `lib/auth.ts` | GitHub sign-in, using Better Auth |
 | `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
-| `schema.sql`, `migrate.ts` | Tables, created during each build that has a database |
+| `migrations/`, `migrate.ts` | Changes to the tables, applied during each build that has a database |
 | `seed.ts` | Made-up players for previews |
 
 Signed-out visitors see a leaderboard that can be up to 15 minutes old. That lets the database sleep, since Neon Free limits how long it can be awake each month. Signed-in users always see live scores.

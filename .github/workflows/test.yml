@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2 # the previous commit on main too, to compare the questions with
+          fetch-depth: 2 # the previous commit on main too, to compare the questions and migrations with
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -36,4 +36,4 @@ jobs:
       - run: npm test
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
-          QUESTIONS_BASE: HEAD^1
+          PUBLISHED_COMMIT: HEAD^1

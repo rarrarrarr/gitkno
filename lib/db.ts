@@ -5,6 +5,11 @@ import { attachDatabasePool } from "@vercel/functions";
 export const databaseSetting = process.env.VERCEL_ENV === "preview" ? "PREVIEW_DATABASE_URL" : "DATABASE_URL";
 const url = process.env[databaseSetting];
 
+// Neon's pooled address can hand each transaction to a different connection, which breaks the lock that migrations hold.
+// The direct address is the same without "-pooler".
+export const direct = (address: string) => address.replace(/(@ep-[^.@/]+)-pooler\./, "$1.");
+export const directUrl = url && direct(url);
+
 // Without the two time limits, a database that stops responding would hold every request until Vercel ends it. Neon takes
 // about a second to wake up. The query limit is on this side because Neon's pooled connections don't accept statement_timeout.
 export const pool = url

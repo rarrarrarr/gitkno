@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { QUESTIONS, type Question } from "../lib/questions.ts";
+import { git, publishedCommit } from "./published.ts";
 
 const id = (q: Question) => `${q[1]}\n${q[2]}`;
 
@@ -24,17 +24,10 @@ function problems(old: Question[], now: Question[]): string[] {
   return found;
 }
 
-// The questions on main: the commit in QUESTIONS_BASE, or where this branch left origin/main.
 async function published(): Promise<Question[] | null> {
-  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  let source: string;
-  try {
-    const base = process.env.QUESTIONS_BASE || git("merge-base", "origin/main", "HEAD").trim();
-    source = git("show", `${base}:lib/questions.ts`);
-  } catch (e) {
-    if (process.env.QUESTIONS_BASE) throw e;
-    return null;
-  }
+  const base = publishedCommit();
+  if (!base) return null;
+  const source = git("show", `${base}:lib/questions.ts`);
   const dir = await mkdtemp(join(tmpdir(), "questions-"));
   try {
     const file = join(dir, "questions.mts");

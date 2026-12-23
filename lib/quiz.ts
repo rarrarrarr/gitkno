@@ -3,7 +3,7 @@ import type { BoardRow, Item, Round } from "./api-types.ts";
 import { QUESTIONS } from "./questions.ts";
 import { pool } from "./db.ts";
 
-// A row of the round table. See schema.sql.
+// A row of the round table. See migrations/.
 type RoundRow = {
   id: string;
   user_id: string;
