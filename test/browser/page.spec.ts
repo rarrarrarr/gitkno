@@ -1,5 +1,7 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
-import type { Round } from "../../lib/api-types.ts";
+import type { BoardRow, Round } from "../../lib/api-types.ts";
+import { QUESTIONS } from "../../lib/questions.ts";
 
 const test = base.extend<{ signIn: () => Promise<string> }>({
   // Only this computer, so that the tests don't depend on the fonts and pictures of other sites.
@@ -60,6 +62,20 @@ const stopped = (page: Page) => page.evaluate(async () => {
   }
   return scrollY;
 });
+
+// Checks what's on the page now for accessibility problems, such as low contrast and buttons without names, in both color
+// schemes. Returns one line for each problem.
+async function problems(page: Page): Promise<string[]> {
+  const found: string[] = [];
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const axe = new AxeBuilder({ page });
+    if (colorScheme === "dark") axe.withRules("color-contrast"); // the rest is the same in both
+    const { violations } = await axe.analyze();
+    for (const v of violations) for (const n of v.nodes) found.push(`${colorScheme}: ${v.id} at ${n.target}: ${n.failureSummary}`);
+  }
+  return found;
+}
 
 test("nothing jumps while the page loads", async ({ page }) => {
   expect(await movement(page)).toBe(0);
@@ -136,6 +152,48 @@ test("the commit graph follows the answers and fits the window", async ({ page }
     const dots = [...svg.querySelectorAll("circle")].map((c) => c.cx.baseVal.value);
     return svg.clientWidth - Math.max(...dots);
   })).toBe(16);
+});
+
+test("no accessibility problems in a round, its results or a message", async ({ page }) => {
+  // Always the same questions, so that this can't fail for some rounds only. The first one has code.
+  const items = [...QUESTIONS].sort((a, b) => b[2].length - a[2].length).slice(0, 2)
+    .map(([level, text, code, options, why]) => ({ level, text, code, options, why, right: 0, picked: null }));
+  await page.route("**/api/practice?*", (route) => route.fulfill({ json: { id: null, level: 0, retry: false, items } satisfies Round }));
+  await page.goto("/");
+  await expect(page.locator("#o button")).toHaveCount(4);
+  await expect(page.locator("#bl li, #bs:not(:empty)").first()).toBeVisible();
+  expect(await problems(page), "a question").toEqual([]);
+
+  await page.locator('#o [data-j="1"]').click();
+  await expect(page.locator("#v")).toHaveText("Not quite");
+  expect(await problems(page), "a wrong answer").toEqual([]);
+
+  await page.locator("#next").click();
+  await page.locator('#o [data-j="0"]').click();
+  await expect(page.locator("#v")).toHaveText("Correct");
+  expect(await problems(page), "a right answer").toEqual([]);
+
+  await page.locator("#next").click();
+  await expect(page.locator("#r h2")).toHaveText("1 of 2 landed on main");
+  expect(await problems(page), "the results").toEqual([]);
+
+  await page.route("**/api/practice?*", (route) => route.abort());
+  await page.locator("#new").click();
+  await expect(page.locator("#m")).toContainText("Check your connection");
+  expect(await problems(page), "a message").toEqual([]);
+});
+
+test("no accessibility problems for someone signed in and on the leaderboard", async ({ page, signIn }) => {
+  needsDatabase();
+  const name = await signIn();
+  await page.route("**/api/board?*", (route) => route.fulfill({
+    json: [{ rank: 1, points: 12, name: "someone-else", image: null, me: false }, { rank: 2, points: 3, name, image: null, me: true }] satisfies BoardRow[],
+  }));
+  await page.goto("/");
+  await expect(page.locator("#who")).toHaveText(`Signed in as ${name}`);
+  await expect(page.locator("#o button")).toHaveCount(4);
+  await expect(page.locator("#bl li")).toHaveCount(2);
+  expect(await problems(page)).toEqual([]);
 });
 
 test("answers are saved, count on the leaderboard, and go away with the account", async ({ page, signIn }) => {
