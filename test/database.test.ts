@@ -1,8 +1,11 @@
-// The API with sign-in and a database. Needs TEST_DATABASE_URL and is skipped without it. It deletes every user, so it
+// The API with sign-in and a database. Needs TEST_DATABASE_URL and is skipped without it. It deletes everything, so it
 // never looks at DATABASE_URL and refuses anything that isn't on this computer.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import type { Pool } from "pg";
 import type { BoardRow, Item, Round, State } from "../lib/api-types.ts";
@@ -10,18 +13,74 @@ import type { BoardRow, Item, Round, State } from "../lib/api-types.ts";
 const url = process.env.TEST_DATABASE_URL;
 const SITE = "http://localhost:3000";
 
-describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
+const secret = "only-for-tests-0123456789-0123456789";
+const skip = !url && "TEST_DATABASE_URL isn't set";
+
+function useTestDatabase(): void {
+  assert.ok(["localhost", "127.0.0.1"].includes(new URL(url!).hostname), "TEST_DATABASE_URL must be a local database");
+  Object.assign(process.env, { DATABASE_URL: url, BETTER_AUTH_URL: SITE, BETTER_AUTH_SECRET: secret, GITHUB_CLIENT_ID: "test", GITHUB_CLIENT_SECRET: "test" });
+  delete process.env.VERCEL_ENV;
+}
+const migrate = (env = process.env) => execFileSync(process.execPath, ["migrate.ts"], { env });
+
+describe("migrations", { skip }, () => {
+  const files = readdirSync("migrations").sort();
+  const names = files.map((f) => f.replace(".sql", ""));
+  let pool: Pool;
+  const recorded = async () => (await pool.query<{ name: string }>("select name from pgmigrations order by id")).rows.map((r) => r.name);
+
+  before(async () => {
+    useTestDatabase();
+    pool = (await import("../lib/db.ts")).pool!;
+  });
+
+  // This is how the live database started out, so every later migration gets tried on tables that already have data.
+  test("the first version's data survives every migration", async () => {
+    await pool.query("drop schema public cascade");
+    await pool.query("create schema public");
+    const { getMigrations } = await import("better-auth/db/migration");
+    await (await getMigrations((await import("../lib/auth.ts")).auth!.options)).runMigrations();
+    await pool.query(readFileSync(join("migrations", files[0]), "utf8"));
+    await pool.query(`insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") values ('old', 'old', 'old@example.invalid', true, now(), now())`);
+    await pool.query("insert into round (user_id, level, qids, ord, answers) values ('old', 0, '{0,1,2}', '[[0,1,2,3],[3,2,1,0],[1,0,2,3]]', '{0,2}')");
+    await pool.query("insert into answer (user_id, qid, ok, retry) values ('old', 0, true, false), ('old', 1, false, false)");
+
+    migrate();
+    assert.deepEqual(await recorded(), names);
+    const quiz = await import("../lib/quiz.ts");
+    assert.deepEqual((await quiz.current("old"))?.items.map((q) => q.picked), [0, 1, null]);
+    assert.deepEqual((await quiz.board("old", false)).map((r) => [r.name, r.points > 0]), [["old", true]]);
+
+    migrate();
+    assert.deepEqual(await recorded(), names, "each one runs only once");
+  });
+
+  test("a migration that fails is undone, along with the ones before it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "migrations-"));
+    const client = await pool.connect();
+    try {
+      cpSync("migrations", dir, { recursive: true });
+      writeFileSync(join(dir, "998_fine.sql"), "create table fine (id int);");
+      writeFileSync(join(dir, "999_broken.sql"), "create table half (id int); alter table missing add column x int;");
+      const { applyMigrations } = await import("../lib/migrations.ts");
+      await assert.rejects(applyMigrations(client, dir), /missing/);
+      assert.deepEqual(await recorded(), names);
+      assert.deepEqual((await pool.query("select to_regclass('fine') as fine, to_regclass('half') as half")).rows, [{ fine: null, half: null }]);
+    } finally {
+      client.release();
+      rmSync(dir, { recursive: true });
+    }
+  });
+});
+
+describe("signed in", { skip }, () => {
   let pool: Pool;
   let call: (cookie: string, method: string, path: string, body?: unknown, origin?: string) => Promise<Response>;
   let signUp: (name: string) => Promise<string>;
 
   before(async () => {
-    assert.ok(["localhost", "127.0.0.1"].includes(new URL(url!).hostname), "TEST_DATABASE_URL must be a local database");
-    const secret = "only-for-tests-0123456789-0123456789";
-    Object.assign(process.env, { DATABASE_URL: url, BETTER_AUTH_URL: SITE, BETTER_AUTH_SECRET: secret, GITHUB_CLIENT_ID: "test", GITHUB_CLIENT_SECRET: "test" });
-    delete process.env.VERCEL_ENV;
-    // Twice, because it runs on every deploy.
-    for (let i = 0; i < 2; i++) execFileSync(process.execPath, ["migrate.ts"], { env: process.env });
+    useTestDatabase();
+    migrate();
 
     pool = (await import("../lib/db.ts")).pool!;
     const { default: api } = await import("../api/index.ts");
@@ -72,12 +131,12 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
   test("preview builds add made-up players, and other builds don't", async () => {
     const { PREVIEW_DATABASE_URL, VERCEL_ENV, ...normal } = process.env;
     const players = async () => (await pool.query(`select 1 from "user"`)).rowCount;
-    execFileSync(process.execPath, ["migrate.ts"], { env: normal });
+    migrate(normal);
     assert.equal(await players(), 0);
 
     // Twice, because every build replaces them. The other database doesn't exist, so using it would fail.
     const preview = { ...normal, VERCEL_ENV: "preview", PREVIEW_DATABASE_URL: url, DATABASE_URL: "postgres://x:x@production.invalid/x", GITHUB_CLIENT_ID: "" };
-    for (let i = 0; i < 2; i++) execFileSync(process.execPath, ["migrate.ts"], { env: preview });
+    for (let i = 0; i < 2; i++) migrate(preview);
     assert.equal(await players(), 25);
     const [week, all] = [await board(""), await board("", "all")];
     assert.equal(week.length, 20);

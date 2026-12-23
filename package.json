@@ -23,6 +23,7 @@
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
+    "node-pg-migrate": "^9.0.1",
     "typescript": "^7.1.2"
   }
 }
