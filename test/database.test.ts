@@ -37,7 +37,10 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
       return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.${signature}`)}`;
     };
   });
-  beforeEach(() => pool.query('delete from "user"'));
+  beforeEach(async () => {
+    await pool.query('delete from "user"');
+    await (await import("../lib/quiz.ts")).clearPublicBoard();
+  });
   after(() => pool?.end());
 
   async function start(cookie: string, level: number, retry = false): Promise<Round> {
@@ -139,6 +142,32 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
     assert.equal((await board(ann, "all"))[0].points, 5);
   });
 
+  test("signed-out visitors share a saved leaderboard for 15 minutes", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const names = async (cookie: string) => (await board(cookie)).map((r) => r.name).sort();
+    const ann = await signUp("ann");
+    await play(ann, await start(ann, 1), 5);
+    assert.deepEqual(await names(""), ["ann"]);
+
+    const bob = await signUp("bob");
+    await play(bob, await start(bob, 1), 5);
+    assert.deepEqual(await names(bob), ["ann", "bob"], "signed in is always live");
+    t.mock.timers.tick(14 * 60_000);
+    assert.deepEqual(await names(""), ["ann"], "still the saved copy");
+    t.mock.timers.tick(2 * 60_000);
+    assert.deepEqual(await names(""), ["ann", "bob"], "refreshed");
+  });
+
+  test("a signed-out visit leaves the database asleep", async (t) => {
+    for (const span of ["week", "all"]) await board("", span);
+    const connect = t.mock.method(pool, "connect");
+    await state("");
+    for (const span of ["week", "all", "week&x=1"]) await board("", span);
+    assert.equal(connect.mock.callCount(), 0);
+    await state(await signUp("ann"));
+    assert.ok(connect.mock.callCount() > 0, "the check above can see connections");
+  });
+
   test("nobody can answer someone else's round", async () => {
     const [ann, bob] = [await signUp("ann"), await signUp("bob")];
     const round = await start(ann, 1);
@@ -163,7 +192,9 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
     const [ann, bob] = [await signUp("ann"), await signUp("bob")];
     await play(ann, await start(ann, 1), 5);
     await play(bob, await start(bob, 1), 5);
+    assert.equal((await board("")).length, 2);
     assert.equal((await call(ann, "DELETE", "me")).status, 200);
+    assert.deepEqual((await board("")).map((r) => r.name), ["bob"], "gone from the saved leaderboard too");
     assert.equal((await state(ann)).user, null);
     for (const table of ["round", "answer", "session"]) {
       const { rows } = await pool.query(`select distinct * from (select ${table === "session" ? '"userId"' : "user_id"} as who from ${table}) t`);

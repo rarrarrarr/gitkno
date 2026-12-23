@@ -24,7 +24,9 @@ async function handle(req: Request): Promise<Response> {
     return json({ ready: Boolean(auth), user: user ? { name: user.name, image: user.image } : null, round, best });
   }
   if (route === "GET board") {
-    return auth ? json(await quiz.board(user?.id, url.searchParams.get("span") !== "all")) : fail(503, "The leaderboard isn't set up yet");
+    if (!auth) return fail(503, "The leaderboard isn't set up yet");
+    const week = url.searchParams.get("span") !== "all";
+    return json(await (user ? quiz.board(user.id, week) : quiz.publicBoard(week)));
   }
 
   if (!["POST round", "POST answer", "DELETE me"].includes(route)) return fail(404, "Not found");

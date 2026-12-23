@@ -1,3 +1,4 @@
+import { getCache } from "@vercel/functions";
 import { QUESTIONS } from "./questions.ts";
 import { pool } from "./db.ts";
 
@@ -134,4 +135,22 @@ export async function board(userId: string | undefined, week: boolean): Promise<
   return rows.map((r) => ({ ...r, me: Boolean(r.me) }));
 }
 
-export const forget = (userId: string) => db.query('delete from "user" where id = $1', [userId]);
+// Signed-out visitors share a saved copy. Neon only sleeps after 5 quiet minutes and has a monthly limit on time awake, so
+// without this, one bot could use up the month. The namespace is needed because Hobby projects share one cache.
+const cache = getCache({ namespace: "gitkno" });
+const BOARD_SECONDS = 15 * 60;
+const boardKey = (week: boolean) => (week ? "board-week" : "board-all");
+
+export async function publicBoard(week: boolean): Promise<BoardRow[]> {
+  const saved = (await cache.get(boardKey(week)).catch(() => null)) as BoardRow[] | null | undefined;
+  if (saved) return saved;
+  const rows = await board(undefined, week);
+  await cache.set(boardKey(week), rows, { ttl: BOARD_SECONDS }).catch((e) => console.error("Couldn't save the leaderboard:", e));
+  return rows;
+}
+export const clearPublicBoard = () => Promise.all([true, false].map((week) => cache.delete(boardKey(week))));
+
+export async function forget(userId: string): Promise<void> {
+  await db.query('delete from "user" where id = $1', [userId]);
+  await clearPublicBoard().catch((e) => console.error("Couldn't clear the saved leaderboard:", e));
+}
