@@ -1,13 +1,13 @@
 // Every /api request lands here (see vercel.json).
-import { auth, siteUrl } from "../lib/auth.js";
-import * as quiz from "../lib/quiz.js";
+import { auth, siteUrl } from "../lib/auth.ts";
+import * as quiz from "../lib/quiz.ts";
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
-const fail = (status, error) => json({ error }, status);
-const int = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
+const fail = (status: number, error: string) => json({ error }, status);
+const int = (v: unknown, max: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-async function handle(req) {
+async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/$/, "");
   if (path.startsWith("auth/")) return auth ? auth.handler(req) : fail(503, "Sign-in isn't set up yet");
@@ -47,7 +47,7 @@ async function handle(req) {
 }
 
 export default {
-  async fetch(req) {
+  async fetch(req: Request) {
     try {
       return await handle(req);
     } catch (e) {

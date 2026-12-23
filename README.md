@@ -19,12 +19,14 @@ Sign-in works on your main address only, not on preview deployments. If you add 
 
 ## Run it on your computer
 
-Needs Node 22 or later and a database, such as a separate Neon branch.
+Needs Node 22.18 or later and a database, such as a separate Neon branch.
 
     npm install
     cp .env.example .env    # then fill it in
     npm run migrate
     npm run dev
+
+The server code is TypeScript. Node runs it as it is, and Vercel compiles it. Neither checks the types, so run `npm run typecheck`, which also runs in every Vercel build.
 
 GitHub allows one callback URL per OAuth app, so make a second app for `http://localhost:3000/api/auth/callback/github`.
 
@@ -33,10 +35,10 @@ GitHub allows one callback URL per OAuth app, so make a second app for `http://l
 | File | What it does |
 |---|---|
 | `public/index.html` | The whole page |
-| `api/index.js` | Every API route |
-| `lib/quiz.js` | Rounds, answer checking and leaderboard queries |
-| `lib/questions.js` | The questions. Only add to the end, since saved answers refer to positions |
-| `lib/auth.js` | GitHub sign-in, using Better Auth |
-| `schema.sql`, `migrate.js` | Tables, created during each production build |
+| `api/index.ts` | Every API route |
+| `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
+| `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
+| `lib/auth.ts` | GitHub sign-in, using Better Auth |
+| `schema.sql`, `migrate.ts` | Tables, created during each production build |
 
 Answers are checked on the server, so nobody can post a made-up score. They can still look answers up.

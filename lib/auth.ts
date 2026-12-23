@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { pool } from "./db.js";
+import { pool } from "./db.ts";
 
 const env = process.env;
 const host = env.VERCEL_PROJECT_PRODUCTION_URL;
@@ -17,8 +17,8 @@ export const auth = missing.length
       secret: env.BETTER_AUTH_SECRET,
       socialProviders: {
         github: {
-          clientId: env.GITHUB_CLIENT_ID,
-          clientSecret: env.GITHUB_CLIENT_SECRET,
+          clientId: env.GITHUB_CLIENT_ID!,
+          clientSecret: env.GITHUB_CLIENT_SECRET!,
           // The leaderboard is public, so keep the username and not the person's real name.
           mapProfileToUser: (p) => ({ name: p.login }),
         },

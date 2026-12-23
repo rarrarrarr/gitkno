@@ -3,16 +3,22 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
-    "build": "node migrate.js",
-    "dev": "node --env-file=.env dev.js",
-    "migrate": "node --env-file=.env migrate.js"
+    "build": "npm run typecheck && node migrate.ts",
+    "dev": "node --env-file=.env dev.ts",
+    "migrate": "node --env-file=.env migrate.ts",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.7",
     "better-auth": "^1.7.31",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
   }
 }

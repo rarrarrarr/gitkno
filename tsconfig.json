@@ -1,0 +1,15 @@
+{
+  // Node runs .ts files directly and Vercel compiles api/ itself, so tsc only checks types.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true, // Node needs "./db.ts" in imports, Vercel's output needs "./db.js"
+    "erasableSyntaxOnly": true,              // no enums or other syntax that Node can't strip
+    "verbatimModuleSyntax": true
+  },
+  "include": ["api", "lib", "*.ts"]
+}
