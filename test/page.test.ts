@@ -95,7 +95,8 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     server, text,
     hidden: (id: string) => $(id).hasAttribute("hidden"),
     question: () => text("#p"),
-    message: () => text("#s"),
+    message: () => text("#m"),
+    note: () => text("#s"),
     async tap(selector: string) {
       assert.ok(document.querySelector(selector), `${selector} isn't on the page`);
       ($(selector) as unknown as { click(): void }).click();
@@ -162,15 +163,15 @@ test("a signed-in round is saved, and the leaderboard updates at the end", async
 test("when the database is down, someone signed in can practice and is told why", async () => {
   const page = await visit({ user: true, fail: databaseDown });
   assert.equal(page.question(), "practice question 0");
-  assert.equal(page.message(), NOTE);
+  assert.equal(page.note(), NOTE);
   assert.equal(page.text("#bs"), "Couldn't load the leaderboard.");
   await page.answer(1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  assert.equal(page.message(), NOTE, "the reason stays up for the whole round");
+  assert.equal(page.note(), NOTE, "the reason stays up for the whole round");
   await page.tap("#again");
   assert.equal(page.text("#c"), "Question 1 of 1");
   await page.tap('[data-l="2"]');
   assert.equal(page.text("#t"), "Everyday");
-  assert.equal(page.message(), NOTE);
+  assert.equal(page.note(), NOTE);
 });
 
 test("checking whether saving is back doesn't hold up practice for long", async () => {
@@ -181,7 +182,7 @@ test("checking whether saving is back doesn't hold up practice for long", async 
   assert.ok(page.server.open[0].wait <= 3000);
   await page.timeOut();
   assert.equal(page.text("#t"), "Deep");
-  assert.equal(page.message(), NOTE);
+  assert.equal(page.note(), NOTE);
 });
 
 test("a practice round played while saving is down doesn't count as the best round", async () => {
@@ -214,7 +215,7 @@ test("a retry that can't be saved is still a retry", async () => {
   page.server.fail = databaseDown;
   await page.tap("#again");
   assert.equal(page.text("#c"), "Question 1 of 1");
-  assert.equal(page.message(), NOTE);
+  assert.equal(page.note(), NOTE);
   await page.pick(0);
   assert.equal(page.text("#v"), "Correct");
 });
@@ -238,6 +239,7 @@ test("coming back to an untouched practice round picks up saved progress", async
   await page.comeBack();
   assert.equal(page.question(), "round-1 question 0");
   assert.equal(page.message(), "Your saved progress is back.");
+  assert.equal(page.note(), "");
   assert.equal(page.text("#who"), "Signed in as ann");
 });
 
@@ -253,6 +255,44 @@ test("a request that gets no reply is given up on, and the buttons work again", 
   page.server.fail = () => undefined;
   await page.pick(0);
   assert.equal(page.text("#v"), "Correct");
+  assert.equal(page.message(), "");
+});
+
+test("a slow request says it's still trying, and the message goes away when it's done", async (t) => {
+  const page = await visit({ user: true });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  page.server.fail = only("POST answer", "late");
+  await page.pick(0);
+  t.mock.timers.tick(1900);
+  assert.equal(page.message(), "", "a normal wait isn't worth a message");
+  t.mock.timers.tick(100);
+  assert.equal(page.message(), "Still trying…");
+  await page.tap("#week");
+  assert.equal(page.message(), "Still trying…", "a tap while it's busy leaves it up");
+  await page.deliver();
+  assert.equal(page.text("#v"), "Correct");
+  assert.equal(page.message(), "");
+
+  await page.tap("#next");
+  page.server.fail = only("POST answer", "silent");
+  await page.pick(0);
+  t.mock.timers.tick(2000);
+  await page.timeOut();
+  assert.equal(page.message(), "The server is taking too long. Try again.");
+
+  page.server.fail = only("POST answer", "offline");
+  await page.pick(0);
+  t.mock.timers.tick(5000);
+  assert.equal(page.message(), "Can't reach the server. Check your connection and try again.", "a quick failure isn't replaced later");
+});
+
+test("a message goes away on the next tap", async () => {
+  const page = await visit({ user: true });
+  await page.pick(0);
+  page.server.fail = always("offline");
+  await page.tap("#out");
+  assert.match(page.message(), /^Can't reach the server/);
+  await page.tap("#next");
   assert.equal(page.message(), "");
 });
 

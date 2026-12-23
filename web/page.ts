@@ -55,20 +55,29 @@ const struggling = (e: unknown) => statusOf(e) >= 500;
 const unclear = (e: unknown) => statusOf(e) === 0 || struggling(e);
 
 const STOPGAP = "Saved progress isn't available right now, so this round is only practice and won't be saved.";
-const say = (text: string) => {
-  const full = text || (stopgap ? STOPGAP : "");
-  if ($("s").textContent !== full) $("s").textContent = full;
+// Screen readers read these out when they change, so nothing is set twice.
+const put = (id: string, text: string) => {
+  if ($(id).textContent !== text) $(id).textContent = text;
 };
-// Runs one request at a time and explains a failure in the page.
+const say = (text: string) => put("m", text); // in the bar at the bottom of the window, until the next tap
+const setStopgap = (on: boolean) => {
+  stopgap = on;
+  put("s", on ? STOPGAP : "");
+};
+const WAITING = "Still trying…";
+// Runs one request at a time, says so if it's slow, and explains a failure in the page.
 async function run(fn: () => Promise<void>): Promise<void> {
   if (busy) return;
   busy = true;
   say("");
+  const slow = setTimeout(say, 2000, WAITING);
   try {
     await fn();
   } catch (e) {
     say(await explain(e));
   } finally {
+    clearTimeout(slow);
+    if ($("m").textContent === WAITING) say("");
     busy = false;
   }
 }
@@ -107,12 +116,11 @@ const newRound = (retry?: true) => api<Round>("round", "POST", { level, retry })
 function open(r: Round, unsaved = false): void {
   round = r;
   level = r.level;
-  stopgap = unsaved;
+  setStopgap(unsaved);
   i = answered(r);
   // If an answer was saved but its reply got lost, go back to that question to show how it went.
   if (lost && lost.id === r.id && i > lost.n && lost.picks.includes(r.items[lost.n].picked!)) i = lost.n;
   lost = null;
-  say("");
   show();
 }
 function header(): void {
@@ -132,10 +140,7 @@ async function enter(s: State): Promise<void> {
   if (s.round) open(s.round);
   else if (user) await begin();
   else if (!round || round.id) open(await practice());
-  else {
-    stopgap = false;
-    say("");
-  }
+  else setStopgap(false);
 }
 async function load(): Promise<void> {
   let s: State;
@@ -370,6 +375,7 @@ const toTop = () => scrollTo(0, 0);
 document.addEventListener("click", (e) => {
   const b = (e.target as Element).closest("button");
   if (!b) return;
+  if (!busy) say("");
   if (b.id !== "del" && sure) resetDelete();
   if (b.dataset.l) run(() => changeLevel(+b.dataset.l!));
   else if (b.dataset.j) answer(+b.dataset.j);
