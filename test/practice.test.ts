@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { Round } from "../lib/quiz.ts";
 
-for (const k of ["DATABASE_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]) delete process.env[k];
+for (const k of ["VERCEL_ENV", "DATABASE_URL", "PREVIEW_DATABASE_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]) delete process.env[k];
 
 let get: (path: string, init?: RequestInit) => Promise<Response>;
 before(async () => {
@@ -15,7 +15,7 @@ test("state says that sign-in isn't ready", async () => {
   const res = await get("state");
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await res.json(), { ready: false, user: null, round: null, best: {} });
+  assert.deepEqual(await res.json(), { ready: false, board: false, user: null, round: null, best: {} });
 });
 
 test("practice gives ten different questions at the level asked for", async () => {

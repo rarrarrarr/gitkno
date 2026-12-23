@@ -86,7 +86,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 // round.items[n].picked is null until answered. i is the question on screen.
-let user=null,ready=false,best={},round=null,i=0,busy=false,level=0,span="week";
+let user=null,ready=false,hasBoard=false,best={},round=null,i=0,busy=false,level=0,span="week";
 
 async function api(path,method="GET",body){
   const r=await fetch("/api/"+path,{method,headers:body?{"content-type":"application/json"}:{},body:body&&JSON.stringify(body)});
@@ -109,7 +109,7 @@ const done=()=>round.items.filter(q=>q.picked!==null).length;
 function open(r){round=r;level=r.level;i=done();show()}
 async function load(){
   const s=await api("state");
-  user=s.user;ready=s.ready;best=s.best;
+  user=s.user;ready=s.ready;hasBoard=s.board;best=s.best;
   $("in").hidden=!!user||!ready;$("me").hidden=!user;$("who").textContent=user?"Signed in as "+user.name:"";
   if(s.round)open(s.round);
   else if(user)open(await api("round","POST",{level}));
@@ -173,7 +173,7 @@ function results(){
 async function board(){
   const want=span;
   $("week").setAttribute("aria-pressed",want==="week");$("all").setAttribute("aria-pressed",want==="all");
-  if(!ready){$("bs").textContent="The leaderboard opens once sign-in is set up.";return}
+  if(!hasBoard){$("bs").textContent="The leaderboard isn't set up yet.";return}
   try{
     const rows=await api("board?span="+want);if(want!==span)return;
     $("bl").innerHTML=rows.map(r=>`<li class="${r.me?"me":""}"><b>${+r.rank}</b>${/^https:\/\//.test(r.image||"")?`<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:"<i></i>"}<span>${esc(r.name)}${r.me?" (you)":""}</span><b>${+r.points}</b></li>`).join("");

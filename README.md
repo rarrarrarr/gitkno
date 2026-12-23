@@ -17,6 +17,17 @@ Ten Git questions at a time, with GitHub sign-in, saved progress and a leaderboa
 
 Sign-in works on your main address only, not on preview deployments. If you add a custom domain, update both URLs in the OAuth app and redeploy.
 
+## Preview deployments
+
+Every branch and pull request gets its own preview. Without more setup, previews have practice mode only. To give them a leaderboard with made-up players:
+
+1. In Neon, create a second project, so that previews can't reach real data or use up its compute hours.
+2. In the Vercel project settings, add these for **Preview only**:
+   - `PREVIEW_DATABASE_URL`, the second project's connection string
+   - `BETTER_AUTH_SECRET`, a different random string from the production one
+
+Previews ignore `DATABASE_URL`. They all share the one preview database, and each preview build replaces the made-up players.
+
 ## Run it on your computer
 
 Needs Node 22.18 or later and a database, such as a separate Neon branch.
@@ -50,7 +61,8 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
 | `lib/auth.ts` | GitHub sign-in, using Better Auth |
 | `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
-| `schema.sql`, `migrate.ts` | Tables, created during each production build |
+| `schema.sql`, `migrate.ts` | Tables, created during each build that has a database |
+| `seed.ts` | Made-up players for previews |
 
 Signed-out visitors see a leaderboard that can be up to 15 minutes old. That lets the database sleep, since Neon Free limits how long it can be awake each month. Signed-in users always see live scores.
 
