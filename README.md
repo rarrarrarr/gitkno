@@ -30,6 +30,16 @@ The server code is TypeScript. Node runs it as it is, and Vercel compiles it. Ne
 
 GitHub allows one callback URL per OAuth app, so make a second app for `http://localhost:3000/api/auth/callback/github`.
 
+## Tests
+
+    npm test
+
+This checks the questions and practice mode, and runs in every Vercel build, so a failure stops the deploy. The sign-in, scoring and leaderboard tests need a throwaway Postgres on your computer, and are skipped without one. With Docker running:
+
+    docker run --rm -d -p 54329:5432 -e POSTGRES_PASSWORD=test postgres:18
+
+Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgres` and run `npm test` again. GitHub Actions runs everything on each pull request.
+
 ## Where things are
 
 | File | What it does |
@@ -39,6 +49,7 @@ GitHub allows one callback URL per OAuth app, so make a second app for `http://l
 | `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
 | `lib/auth.ts` | GitHub sign-in, using Better Auth |
+| `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
 | `schema.sql`, `migrate.ts` | Tables, created during each production build |
 
 Answers are checked on the server, so nobody can post a made-up score. They can still look answers up.
