@@ -1,6 +1,6 @@
 {
   // The page runs in a browser, not in Node.
   "extends": "../tsconfig.json",
-  "compilerOptions": { "lib": ["esnext", "dom", "dom.iterable"], "types": [] },
+  "compilerOptions": { "lib": ["esnext", "dom", "dom.iterable"], "types": [], "jsx": "react-jsx", "jsxImportSource": "preact" },
   "include": ["."]
 }

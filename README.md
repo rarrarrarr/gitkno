@@ -49,7 +49,7 @@ Needs Node 22.18 or later and a database, such as a separate Neon branch.
     npm run migrate
     npm run dev
 
-All the code is TypeScript. Node runs the server code as it is, Vercel compiles it, and esbuild prepares the page's script. None of them checks the types, so run `npm run typecheck`, which also runs in every Vercel build.
+All the code is TypeScript. Node runs the server code as it is, Vercel compiles it, and esbuild prepares the page. None of them checks the types, so run `npm run typecheck`, which also runs in every Vercel build.
 
 GitHub allows one callback URL per OAuth app, so make a second app for `http://localhost:3000/api/auth/callback/github`.
 
@@ -78,10 +78,15 @@ Better Auth's tables aren't in here. It creates and updates them itself, just be
 
 | File | What it does |
 |---|---|
-| `public/index.html` | The page and its styles |
-| `web/page.ts` | The page's script. The build turns it into `public/page.js`, which isn't committed |
-| `api/index.ts` | Every API route, using Hono. Zod checks what the page sends |
+| `web/view.tsx` | What the page looks like, using Preact |
+| `web/quiz.ts` | What the page knows and does: the round, messages, and handling failures |
+| `web/api.ts` | The page's requests to the API |
+| `web/page.tsx` | Where the page's script starts |
+| `web/index.html` | The styles, and the HTML around the page |
+| `bundle.ts`, `build.ts` | Turn `web/` into `public/`, which isn't committed. The starting HTML comes from the same code as the page, so it shows before the script runs |
+| `api/index.ts` | Every API route, using Hono |
 | `lib/api-types.ts` | What the API sends to the page |
+| `lib/requests.ts` | What the page sends to the API. The API checks it with Zod, and the page uses the types |
 | `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
 | `lib/auth.ts` | GitHub sign-in and account deletion, using Better Auth. Previews sign in by way of production |

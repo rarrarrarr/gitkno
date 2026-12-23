@@ -6,10 +6,10 @@ import { csrf } from "hono/csrf";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { z } from "zod";
 import type { State } from "../lib/api-types.ts";
 import { auth, canSignIn, origins } from "../lib/auth.ts";
 import * as quiz from "../lib/quiz.ts";
+import { answerBody, practiceQuery, roundBody } from "../lib/requests.ts";
 
 type User = NonNullable<typeof auth>["$Infer"]["Session"]["user"];
 
@@ -30,11 +30,6 @@ const signedIn = createMiddleware<{ Variables: { user: User } }>(async (c, next)
   c.set("user", user);
   await next();
 });
-
-const level = z.int().min(0).max(3);
-const practiceQuery = z.object({ level: z.coerce.number().pipe(level).default(0) });
-const roundBody = z.object({ level, retry: z.boolean().default(false) });
-const answerBody = z.object({ round: z.uuid(), n: z.int().min(0).max(99), pick: z.int().min(0).max(3) });
 
 const app = new Hono().basePath("/api");
 
