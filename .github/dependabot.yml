@@ -1,0 +1,26 @@
+# Opens pull requests for new versions. The 7 days are so that a hijacked release is likely found out before it gets here.
+# GitHub doesn't apply them to security fixes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # Major versions get a pull request each. So does Better Auth, because its updates need a sign-in on the preview by hand.
+      small-updates:
+        patterns: ["*"]
+        exclude-patterns: [better-auth]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
