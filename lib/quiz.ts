@@ -145,9 +145,6 @@ export async function publicBoard(week: boolean): Promise<BoardRow[]> {
   await cache.set(boardKey(week), rows, { ttl: BOARD_SECONDS }).catch((e) => console.error("Couldn't save the leaderboard:", e));
   return rows;
 }
-export const clearPublicBoard = () => Promise.all([true, false].map((week) => cache.delete(boardKey(week))));
-
-export async function forget(userId: string): Promise<void> {
-  await db.query('delete from "user" where id = $1', [userId]);
-  await clearPublicBoard().catch((e) => console.error("Couldn't clear the saved leaderboard:", e));
+export async function clearPublicBoard(): Promise<void> {
+  await Promise.all([true, false].map((week) => cache.delete(boardKey(week)))).catch((e) => console.error("Couldn't clear the saved leaderboard:", e));
 }

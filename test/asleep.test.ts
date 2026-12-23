@@ -24,7 +24,7 @@ before(async () => {
     GITHUB_CLIENT_SECRET: "test",
   });
   const { default: api } = await import("../api/index.ts");
-  get = (path, cookie = "") => api.fetch(new Request(`https://quiz.example/api/${path}`, { headers: { cookie } }));
+  get = async (path, cookie = "") => api.fetch(new Request(`https://quiz.example/api/${path}`, { headers: { cookie } }));
 });
 after(() => database.close());
 
