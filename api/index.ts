@@ -1,7 +1,7 @@
 // Every /api request lands here (see vercel.json).
 import { getSessionCookie } from "better-auth/cookies";
 import type { State } from "../lib/api-types.ts";
-import { auth, canSignIn, siteUrl } from "../lib/auth.ts";
+import { auth, canSignIn, origins } from "../lib/auth.ts";
 import * as quiz from "../lib/quiz.ts";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -35,7 +35,7 @@ async function handle(req: Request): Promise<Response> {
   if (!["POST round", "POST answer", "DELETE me"].includes(route)) return fail(404, "Not found");
   if (!user) return fail(401, "Sign in first");
   const origin = req.headers.get("origin");
-  if (origin && origin !== new URL(siteUrl).origin) return fail(403, "Wrong site");
+  if (origin && !origins.includes(origin)) return fail(403, "Wrong site");
 
   if (route === "DELETE me") {
     await quiz.forget(user.id);

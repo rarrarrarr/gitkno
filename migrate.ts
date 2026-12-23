@@ -19,6 +19,7 @@ if (!auth) {
   client.release();
   if (process.env.VERCEL_ENV === "preview") await seed(db);
   await db.end();
-  console.log(`Database is ready.${canSignIn ? "" : " Sign-in is off until GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are set."}`);
+  const needed = `GITHUB_CLIENT_ID and ${process.env.VERCEL_ENV === "preview" ? "OAUTH_PROXY_SECRET" : "GITHUB_CLIENT_SECRET"}`;
+  console.log(`Database is ready.${canSignIn ? "" : ` Sign-in is off until ${needed} are set.`}`);
 }
 await pool?.end();

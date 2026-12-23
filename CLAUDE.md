@@ -5,8 +5,8 @@ A Git quiz, live at https://gitkno.vercel.app. Read README.md first: it covers s
 ## Hosting
 
 - Vercel Hobby hosts it. **Pushing to `main` deploys to production**, and that build runs `migrate.ts` against the production database.
-- The database is Neon Free, project `gitkno`. Previews use a separate project, `gitkno-preview`, which holds only made-up players.
-- Sign-in is GitHub OAuth through Better Auth. It works on the production address and localhost, not on preview deployments.
+- The database is Neon Free, project `gitkno`. Previews use a separate project, `gitkno-preview`, which holds made-up players and whoever signs in on a preview.
+- Sign-in is GitHub OAuth through Better Auth. It works on the production address, on localhost, and on previews by way of production (see "Preview deployments" in README.md).
 
 ## Rules
 

@@ -325,7 +325,9 @@ async function board(): Promise<void> {
 }
 
 async function signIn(): Promise<void> {
-  const { url } = await api<{ url: string }>("auth/sign-in/social", "POST", { provider: "github", callbackURL: "/", errorCallbackURL: "/" });
+  // A full address, because a failed sign-in on a preview comes back by way of production.
+  const errorCallbackURL = location.origin + "/";
+  const { url } = await api<{ url: string }>("auth/sign-in/social", "POST", { provider: "github", callbackURL: "/", errorCallbackURL });
   location.href = url;
 }
 // For someone who is no longer signed in, whether or not the rest of the page can be updated.
