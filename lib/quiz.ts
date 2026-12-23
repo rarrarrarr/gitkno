@@ -62,12 +62,15 @@ export function practice(level: number): Round {
   return { id: null, level, retry: false, items: qids.map((q, n) => view(q, ord[n], null, true)) };
 }
 
+// After a rollback, a saved round can have questions that this older code doesn't know. It's treated as if it weren't there.
+const playable = (r: RoundRow | undefined): r is RoundRow => Boolean(r?.qids.every((q) => q in QUESTIONS));
+
 const latest = async (userId: string): Promise<RoundRow | undefined> =>
   (await db.query<RoundRow>("select * from round where user_id = $1 order by started_at desc limit 1", [userId])).rows[0];
 
 export async function current(userId: string): Promise<Round | null> {
   const r = await latest(userId);
-  return r ? roundView(r) : null;
+  return playable(r) ? roundView(r) : null;
 }
 
 export async function best(userId: string): Promise<Record<string, number>> {
@@ -80,7 +83,7 @@ export async function best(userId: string): Promise<Record<string, number>> {
 export async function start(userId: string, level: number, retry: boolean): Promise<Round> {
   const last = await latest(userId);
   let qids: number[] = [];
-  if (retry && last?.finished_at) {
+  if (retry && playable(last) && last.finished_at) {
     qids = shuffle(last.qids.filter((_, n) => last.answers[n] !== 0));
     level = last.level;
   }
@@ -100,10 +103,11 @@ export async function start(userId: string, level: number, retry: boolean): Prom
   return roundView(rows[0]);
 }
 
-// Returns null if that question isn't the next one, for example because another device got there first.
+// Returns null if that question isn't the next one, for example because another device got there first. Sending the same
+// answer again is fine and gets the same result, because the first reply may have been lost on the way.
 export async function answer(userId: string, roundId: string, n: number, pick: number): Promise<Item | null> {
   const { rows: [r] } = await db.query<RoundRow>("select * from round where id = $1 and user_id = $2", [roundId, userId]);
-  if (!r || n >= r.qids.length) return null;
+  if (!playable(r) || n >= r.qids.length) return null;
   const choice = r.ord[n][pick];
   const { rowCount } = await db.query(
     `with upd as (
@@ -114,7 +118,11 @@ export async function answer(userId: string, roundId: string, n: number, pick: n
      )
      insert into answer (user_id, qid, ok, retry) select user_id, $5::int, $3::int = 0, retry from upd`,
     [roundId, userId, choice, n, r.qids[n]]);
-  return rowCount ? view(r.qids[n], r.ord[n], choice, true) : null;
+  if (!rowCount) {
+    const { rows: [now] } = await db.query<RoundRow>("select * from round where id = $1", [roundId]);
+    if (now?.answers[n] !== choice) return null;
+  }
+  return view(r.qids[n], r.ord[n], choice, true);
 }
 
 // Each question counts once per period: 1 point for basics, 2 for everyday, 3 for deep. Ties go to whoever got there first.
