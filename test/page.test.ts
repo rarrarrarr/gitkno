@@ -95,6 +95,7 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     server, text,
     hidden: (id: string) => $(id).hasAttribute("hidden"),
     question: () => text("#p"),
+    pressed: () => [...document.querySelectorAll('#lv [aria-pressed="true"]')].map((b) => b.textContent).join(),
     message: () => text("#m"),
     note: () => text("#s"),
     async tap(selector: string) {
@@ -223,7 +224,7 @@ test("a retry that can't be saved is still a retry", async () => {
 test("coming back to a tab that couldn't load anything tries again", async () => {
   for (const again of ["comeBack", "backOnline"] as const) {
     const page = await visit({ user: true, fail: always("offline") });
-    assert.equal(page.message(), "Can't reach the server. Reload the page to try again.");
+    assert.equal(page.message(), "Can't reach the server. Pick a level to try again.");
     assert.equal(page.text("#bs"), "Couldn't load the leaderboard.");
     page.server.fail = () => undefined;
     await page[again]();
@@ -231,6 +232,27 @@ test("coming back to a tab that couldn't load anything tries again", async () =>
     assert.equal(page.message(), "");
     assert.match(page.text("#bl"), /bob/);
   }
+});
+
+test("picking a level after nothing loaded tries again", async () => {
+  const page = await visit({ user: true, fail: always("offline") });
+  await page.tap('[data-l="2"]');
+  assert.equal(page.message(), "Can't reach the server. Pick a level to try again.");
+  page.server.fail = () => undefined;
+  await page.tap('[data-l="2"]');
+  assert.equal(page.question(), "round-1 question 0", "it finds out that someone is signed in");
+  assert.equal(page.text("#t"), "Everyday");
+  assert.equal(page.text("#who"), "Signed in as ann");
+  assert.match(page.text("#bl"), /bob/);
+});
+
+test("the level buttons are there before anything loads, and show which one is on", async () => {
+  const page = await visit({ fail: always("offline") });
+  assert.equal(page.text("#lv"), "MixedBasicsEverydayDeep");
+  assert.equal(page.pressed(), "");
+  page.server.fail = () => undefined;
+  await page.tap('[data-l="3"]');
+  assert.equal(page.pressed(), "Deep");
 });
 
 test("coming back to an untouched practice round picks up saved progress", async () => {

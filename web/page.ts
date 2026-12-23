@@ -1,8 +1,9 @@
 // The page's script. The build turns it into public/page.js, and dev.ts does the same on each load.
 import type { BoardRow, Item, Round, State } from "../lib/api-types.ts";
 
-const LEVELS = ["Mixed", "Basics", "Everyday", "Deep"];
 const $ = (id: string) => document.getElementById(id)!;
+const levels = [...$("lv").children] as HTMLButtonElement[];
+const levelName = (n: number) => levels[n].textContent;
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ENTITIES[c]);
 const fmt = (s: unknown) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -91,7 +92,7 @@ async function explain(e: unknown): Promise<string> {
   if (status === 409) return catchUp();
   if (status < 0) console.error(e);
   const what = status < 0 ? "Something went wrong" : (e as ApiError).message;
-  if (!round) return what + ". Reload the page to try again."; // there's nothing on the page to tap yet
+  if (!round) return what + ". Pick a level to try again."; // there's nothing else on the page yet
   return what + (status ? ". Try again." : ". Check your connection and try again.");
 }
 // The server says the question on screen was already answered.
@@ -162,6 +163,7 @@ async function begin(): Promise<void> {
   }
 }
 async function fresh(): Promise<void> {
+  if (!round) return firstLoad(); // it failed before, so it isn't known yet whether anyone is signed in
   if (stopgap) {
     // Is saved progress back? This doesn't wait long, so that practice stays quick while it isn't.
     const s = await api<State>("state", "GET", undefined, 3000).catch((e) => {
@@ -254,7 +256,7 @@ function draw(): void {
 
 function show(): void {
   if (!round) return;
-  $("lv").innerHTML = LEVELS.map((name, j) => `<button data-l="${j}" aria-pressed="${j === level}">${name}</button>`).join("");
+  levels.forEach((b, j) => b.setAttribute("aria-pressed", String(j === level)));
   const n = round.items.length;
   const finished = i >= n;
   $("q").hidden = finished;
@@ -266,7 +268,7 @@ function show(): void {
 function question(q: Item, n: number): void {
   const done = q.picked !== null;
   $("c").textContent = `Question ${i + 1} of ${n}`;
-  $("t").textContent = LEVELS[q.level];
+  $("t").textContent = levelName(q.level);
   $("p").innerHTML = fmt(q.text);
   $("k").hidden = !q.code;
   $("k").textContent = q.code;
@@ -287,7 +289,7 @@ function results(r: Round): void {
   let note = "";
   if (r.retry) note = missed.length ? "A few are still loose. Go again?" : "All your misses are merged back in.";
   else if (score === n) note = "Clean history. Not a single stray branch.";
-  if (best[level] != null) note += ` Best ${LEVELS[level]} round: ${best[level]} of 10.`;
+  if (best[level] != null) note += ` Best ${levelName(level)} round: ${best[level]} of 10.`;
   if (!user && ready) note += " Sign in to save your progress and join the leaderboard.";
   const review = missed.map((q) => {
     const code = q.code ? ` <code>${esc(q.code)}</code>` : "";
@@ -403,13 +405,14 @@ document.addEventListener("click", (e) => {
 addEventListener("keydown", (e) => {
   if (/^[1-4]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) answer(+e.key - 1);
 });
-const start = () => run(async () => {
+async function firstLoad(): Promise<void> {
   try {
     await load();
   } finally {
     board();
   }
-});
+}
+const start = () => run(firstLoad);
 // Coming back to the tab, or back online, picks up answers given on another device and anything that didn't load before.
 // It happens in the background, so it doesn't hold up an answer, and what it finds is dropped if the player got there first.
 async function checkIn(): Promise<void> {
