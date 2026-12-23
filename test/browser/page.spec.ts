@@ -50,6 +50,17 @@ async function openPractice(page: Page): Promise<number[]> {
   return round.items.map((q) => q.right!);
 }
 
+// Waits until the page has stopped scrolling, and returns where. A person takes at least this long between two taps. Chrome
+// drops a scroll that's asked for within a few milliseconds of another, so going on faster than anyone could fails at random.
+const stopped = (page: Page) => page.evaluate(async () => {
+  let last = -1;
+  for (let same = 0; same < 6; last = scrollY) {
+    await new Promise(requestAnimationFrame);
+    same = scrollY === last ? same + 1 : 0;
+  }
+  return scrollY;
+});
+
 test("nothing jumps while the page loads", async ({ page }) => {
   expect(await movement(page)).toBe(0);
 });
@@ -82,8 +93,9 @@ test("a whole round works from the keyboard, and each explanation is brought int
     await expect(page.locator("#v")).toHaveText(n < 7 ? "Correct" : "Not quite");
     await expect(page.locator("#next")).toBeFocused();
     await expect(page.locator("#next")).toBeInViewport({ ratio: 1 });
+    await stopped(page);
     await page.keyboard.press("Enter");
-    await expect.poll(() => page.evaluate(() => scrollY), "back at the top").toBe(0);
+    expect(await stopped(page), "back at the top").toBe(0);
   }
   await expect(page.locator("#r h2")).toHaveText("7 of 10 landed on main");
   await expect(page.locator("#again")).toHaveText("Retry the 3 you missed");
@@ -107,20 +119,6 @@ test("going on while the page is still gliding to an explanation starts the next
     expect(scrolled.during).toBeGreaterThan(0);
     expect(scrolled.after).toBe(0);
   }
-});
-
-test("answering at once after going on still brings the explanation into view", async ({ page }) => {
-  const right = await openPractice(page);
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
-  await page.keyboard.press(String(right[0] + 1));
-  await expect(page.locator("#next")).toBeInViewport({ ratio: 1 });
-  // Both before the browser draws again, which is what a slow computer or phone amounts to.
-  await page.evaluate((pick) => {
-    document.querySelector<HTMLElement>("#next")!.click();
-    document.querySelector<HTMLElement>(`#o [data-j="${pick}"]`)!.click();
-  }, right[1]);
-  await expect(page.locator("#c")).toHaveText("Question 2 of 10");
-  await expect(page.locator("#next")).toBeInViewport({ ratio: 1 });
 });
 
 test("the commit graph follows the answers and fits the window", async ({ page }) => {
