@@ -8,6 +8,9 @@ const NAMES = [
   "octo-otto", "squash-sasha", "reflog-remy", "submodule-sam", "tag-tess", "hook-hana", "patch-pat", "commit-cam", "branch-bryn",
   "clone-cleo", "diff-dee", "push-priya", "pull-paul", "remote-rio", "worktree-wren", "hunk-hugo", "amend-ada",
 ];
+// DiceBear draws a robot from each name. One player has no picture, to show how the page handles that.
+const PICTURE = "https://api.dicebear.com/9.x/bottts/svg?seed=";
+const NO_PICTURE = "detached-ed";
 
 export async function seed(pool: Pool): Promise<void> {
   if (process.env.VERCEL_ENV !== "preview") throw new Error("Made-up players are only for previews");
@@ -16,8 +19,9 @@ export async function seed(pool: Pool): Promise<void> {
     await db.query("begin");
     await db.query(`delete from "user" where id like 'preview-%'`);
     await db.query(
-      `insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
-       select 'preview-' || n, name, name || '@example.invalid', true, now(), now() from unnest($1::text[]) with ordinality as t(name, n)`, [NAMES]);
+      `insert into "user" (id, name, image, email, "emailVerified", "createdAt", "updatedAt")
+       select 'preview-' || n, name, case when name <> $3 then $2 || name end, name || '@example.invalid', true, now(), now()
+       from unnest($1::text[]) with ordinality as t(name, n)`, [NAMES, PICTURE, NO_PICTURE]);
     // Each player gets one question fewer right than the one before. A third are old, so the two tabs differ.
     await db.query(
       `insert into answer (user_id, qid, ok, retry, at)

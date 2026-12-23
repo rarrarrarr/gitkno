@@ -83,6 +83,7 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
     assert.equal(week.length, 20);
     assert.equal(new Set(all.map((r) => r.points)).size, 20, "everyone has a different score");
     assert.ok(all[0].points > week[0].points);
+    assert.deepEqual(week.filter((r) => !r.image?.startsWith("https://")).map((r) => r.name), ["detached-ed"], "one has no picture");
   });
 
   test("a round is saved, and answers stay hidden until given", async () => {
