@@ -109,6 +109,20 @@ test("going on while the page is still gliding to an explanation starts the next
   }
 });
 
+test("answering at once after going on still brings the explanation into view", async ({ page }) => {
+  const right = await openPractice(page);
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
+  await page.keyboard.press(String(right[0] + 1));
+  await expect(page.locator("#next")).toBeInViewport({ ratio: 1 });
+  // Both before the browser draws again, which is what a slow computer or phone amounts to.
+  await page.evaluate((pick) => {
+    document.querySelector<HTMLElement>("#next")!.click();
+    document.querySelector<HTMLElement>(`#o [data-j="${pick}"]`)!.click();
+  }, right[1]);
+  await expect(page.locator("#c")).toHaveText("Question 2 of 10");
+  await expect(page.locator("#next")).toBeInViewport({ ratio: 1 });
+});
+
 test("the commit graph follows the answers and fits the window", async ({ page }) => {
   const right = await openPractice(page);
   for (const pick of [right[0], (right[1] + 1) % 4]) {

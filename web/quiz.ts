@@ -13,11 +13,6 @@ export const isRight = (q: Item) => q.picked !== null && q.picked === q.right;
 export const answered = (r: Round) => r.items.filter((q) => q.picked !== null).length;
 
 const WAITING = "Still trying…";
-// The second time is for when the page is still gliding down to an explanation, because browsers finish a bit of that first.
-const toTop = () => {
-  scrollTo(0, 0);
-  requestAnimationFrame(() => scrollTo(0, 0));
-};
 
 export class Quiz {
   user: State["user"] = null;
@@ -45,6 +40,15 @@ export class Quiz {
   say(text: string): void {
     this.message = text;
     this.changed();
+  }
+  // The second time is for when the page is still gliding down to an explanation, because browsers finish a bit of that first.
+  // If there has been another answer by then, the page is on its way to that explanation instead.
+  #toTop(): void {
+    const { reveals } = this;
+    scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      if (this.reveals === reveals) scrollTo(0, 0);
+    });
   }
   // Runs one request at a time, says so if it's slow, and explains a failure in the page.
   async #run(fn: () => Promise<void>): Promise<void> {
@@ -225,13 +229,13 @@ export class Quiz {
         throw e;
       }
     });
-  newRound = () => this.#run(async () => { await this.#fresh(); toTop(); });
-  retry = () => this.#run(async () => { await this.#again(); toTop(); });
+  newRound = () => this.#run(async () => { await this.#fresh(); this.#toTop(); });
+  retry = () => this.#run(async () => { await this.#again(); this.#toTop(); });
   next = () => {
     if (this.#busy) return;
     this.at++;
     this.changed();
-    toTop();
+    this.#toTop();
   };
   async answer(pick: number): Promise<void> {
     const r = this.round;
@@ -271,7 +275,7 @@ export class Quiz {
       await api.signOut();
       await this.#leave();
       this.say("You're signed out.");
-      toTop();
+      this.#toTop();
     });
   // Takes two taps.
   deleteAccount = () => {
@@ -293,7 +297,7 @@ export class Quiz {
     await this.#leave();
     this.sure = false;
     this.say(done);
-    toTop();
+    this.#toTop();
   }
   // Coming back to the tab, or back online, picks up answers given on another device and anything that didn't load before.
   // It happens in the background, so it doesn't hold up an answer, and what it finds is dropped if the player got there first.
