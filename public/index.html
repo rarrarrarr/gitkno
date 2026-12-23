@@ -50,6 +50,9 @@ pre{background:var(--soft);padding:12px 14px;border-radius:10px;overflow-x:auto;
 #w{margin-top:18px;scroll-margin:16px}
 #w b{font-size:20px}#w p{margin:4px 0 16px}
 #s{margin:20px 0 0;font-size:15px}
+#m{position:fixed;z-index:1;inset:auto 16px max(16px,env(safe-area-inset-bottom));max-width:688px;margin:auto;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:600;box-shadow:0 0 0 2px var(--bg)}
+#m:empty{padding:0;box-shadow:none}
+body:has(#m:not(:empty)){padding-bottom:88px}
 #b{margin-top:44px;border-top:3px solid var(--ink);padding-top:18px}
 #b h2{font-size:26px;font-weight:800;margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
@@ -80,4 +83,5 @@ pre{background:var(--soft);padding:12px 14px;border-radius:10px;overflow-x:auto;
 <p class="fine">Each question you get right counts once: 1 point for basics, 2 for everyday, 3 for deep. Weeks start Monday, UTC. Retries don't score.</p></section>
 <div id="me" class="row" hidden><span id="who" class="fine"></span><button id="out">Sign out</button><button id="del">Delete my account</button></div>
 </main>
+<p id="m" role="status"></p>
 <script type="module" src="/page.js"></script></body></html>
