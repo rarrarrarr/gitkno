@@ -65,7 +65,7 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 
     npm run test:browser
 
-This plays the quiz in a real browser with [Playwright](https://playwright.dev), using Edge on Windows and Chrome elsewhere. It checks what the other tests can't see, such as the page jumping while it loads. It starts its own local server. Without `TEST_DATABASE_URL`, the tests that sign in are skipped. Don't run it at the same time as `npm test` with the same database.
+This plays the quiz in a real browser with [Playwright](https://playwright.dev), using Edge on Windows and Chrome elsewhere. It checks what the other tests can't see, such as the page jumping while it loads, and looks for accessibility problems with [axe](https://github.com/dequelabs/axe-core). It starts its own local server. Without `TEST_DATABASE_URL`, the tests that sign in are skipped. Don't run it at the same time as `npm test` with the same database.
 
 ## Package updates
 
