@@ -1,5 +1,6 @@
 // Every /api request lands here (see vercel.json).
 import { getSessionCookie } from "better-auth/cookies";
+import type { State } from "../lib/api-types.ts";
 import { auth, canSignIn, siteUrl } from "../lib/auth.ts";
 import * as quiz from "../lib/quiz.ts";
 
@@ -23,7 +24,7 @@ async function handle(req: Request): Promise<Response> {
   const user = auth && getSessionCookie(req) ? (await auth.api.getSession({ headers: req.headers }))?.user : null;
   if (route === "GET state") {
     const [round, best] = user ? await Promise.all([quiz.current(user.id), quiz.best(user.id)]) : [null, {}];
-    return json({ ready: canSignIn, board: Boolean(auth), user: user ? { name: user.name, image: user.image } : null, round, best });
+    return json({ ready: canSignIn, board: Boolean(auth), user: user ? { name: user.name, image: user.image } : null, round, best } satisfies State);
   }
   if (route === "GET board") {
     if (!auth) return fail(503, "The leaderboard isn't set up yet");

@@ -1,7 +1,7 @@
 // The API with nothing set up. Runs anywhere, including in the Vercel build, so it must never reach a real database.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import type { Round } from "../lib/quiz.ts";
+import type { Round } from "../lib/api-types.ts";
 
 for (const k of ["VERCEL_ENV", "DATABASE_URL", "PREVIEW_DATABASE_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]) delete process.env[k];
 
