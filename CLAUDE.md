@@ -1,0 +1,17 @@
+# Git quiz
+
+A Git quiz, live at https://gitkno.vercel.app. Read README.md first: it covers setup, running locally and where things are.
+
+## Hosting
+
+- Vercel Hobby hosts it. **Pushing to `main` deploys to production**, and that build runs `migrate.ts` against the production database.
+- The database is Neon Free, project `gitkno`.
+- Sign-in is GitHub OAuth through Better Auth. It works on the production address and localhost, not on preview deployments.
+
+## Rules
+
+- Never push to `main` directly. Work on a branch, open a pull request, and check its Vercel preview before merging.
+- Ask before pushing anything.
+- Stay on free tiers. Don't add or turn on anything that costs money.
+- Never print or commit secrets. That includes `.env`, connection strings and environment variable values from Vercel or Neon.
+- In `lib/questions.ts`, only add questions to the end. The database saves each question's position, so never remove, reorder or replace one. It also saves which option was picked by position, so keep each question's options in order, with the right one first. Fixing the wording is fine.

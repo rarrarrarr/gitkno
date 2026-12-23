@@ -1,6 +1,7 @@
 // [level 1-3, question, code or "", [correct, wrong, wrong, wrong], why]
 // Saved answers refer to a question by its position, so only add to the end.
-export const QUESTIONS=[
+export type Question = [level: 1 | 2 | 3, text: string, code: string, options: [string, string, string, string], why: string];
+export const QUESTIONS: Question[]=[
 [1,"What does `git init` do?","",["Creates a new repository in the current folder","Downloads a repository from a remote server","Creates the first commit in the current folder","Sets your name and email for new commits"],"It creates a `.git` folder. There are no commits until you make one."],
 [1,"Which command moves changes from your working directory into the staging area?","",["`git add`","`git commit`","`git push`","`git stash`"],"`git add` stages changes. `git commit` then records whatever is staged."],
 [1,"What's the difference between `git fetch` and `git pull`?","",["`pull` also integrates the changes into your branch","`fetch` also integrates the changes into your branch","`pull` only works on the main branch of a remote","`fetch` only downloads tags and skips all commits"],"`git pull` is a fetch followed by a merge or a rebase, depending on your config."],

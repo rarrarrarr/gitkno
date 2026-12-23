@@ -1,10 +1,39 @@
-import { QUESTIONS } from "./questions.js";
-import { pool } from "./db.js";
+import { QUESTIONS } from "./questions.ts";
+import { pool } from "./db.ts";
+
+// 0 is mixed, and 1 to 3 are the levels in questions.ts.
+export type Item = {
+  level: number;
+  text: string;
+  code: string;
+  options: string[];
+  picked: number | null;
+  right?: number; // right and why are left out until the answer is allowed to be known
+  why?: string;
+};
+export type Round = { id: string | null; level: number; retry: boolean; items: Item[] };
+export type BoardRow = { rank: number; points: number; name: string; image: string | null; me: boolean };
+
+// A row of the round table. See schema.sql.
+type RoundRow = {
+  id: string;
+  user_id: string;
+  level: number;
+  retry: boolean;
+  qids: number[];
+  ord: number[][];
+  answers: number[];
+  started_at: Date;
+  finished_at: Date | null;
+};
+
+// Everything here that uses the database is only called once sign-in is set up, which needs one.
+const db = pool!;
 
 const SIZE = 10;
 const all = QUESTIONS.map((_, i) => i);
 
-function shuffle(list) {
+function shuffle<T>(list: T[]): T[] {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -12,40 +41,44 @@ function shuffle(list) {
   }
   return a;
 }
-const newOrder = (qids) => qids.map(() => shuffle([0, 1, 2, 3]));
-const ofLevel = (level) => all.filter((i) => !level || QUESTIONS[i][0] === level);
+const newOrder = (qids: number[]) => qids.map(() => shuffle([0, 1, 2, 3]));
+const ofLevel = (level: number) => all.filter((i) => !level || QUESTIONS[i][0] === level);
 
 // One question as the page sees it. The answer is only included once it's allowed to be known.
-function view(qid, order, picked, reveal) {
+function view(qid: number, order: number[], picked: number | null | undefined, reveal: boolean): Item {
   const [level, text, code, options, why] = QUESTIONS[qid];
   const item = { level, text, code, options: order.map((i) => options[i]), picked: picked == null ? null : order.indexOf(picked) };
   return reveal ? { ...item, right: order.indexOf(0), why } : item;
 }
-const roundView = (r) =>
-  r && { id: r.id, level: r.level, retry: r.retry, items: r.qids.map((q, n) => view(q, r.ord[n], r.answers[n], n < r.answers.length)) };
+const roundView = (r: RoundRow): Round => ({
+  id: r.id, level: r.level, retry: r.retry, items: r.qids.map((q, n) => view(q, r.ord[n], r.answers[n], n < r.answers.length)),
+});
 
 // Signed-out rounds are checked in the browser and never saved.
-export function practice(level) {
+export function practice(level: number): Round {
   const qids = shuffle(ofLevel(level)).slice(0, SIZE);
   const ord = newOrder(qids);
   return { id: null, level, retry: false, items: qids.map((q, n) => view(q, ord[n], null, true)) };
 }
 
-const latest = async (userId) =>
-  (await pool.query("select * from round where user_id = $1 order by started_at desc limit 1", [userId])).rows[0];
+const latest = async (userId: string): Promise<RoundRow | undefined> =>
+  (await db.query<RoundRow>("select * from round where user_id = $1 order by started_at desc limit 1", [userId])).rows[0];
 
-export const current = async (userId) => roundView(await latest(userId));
+export async function current(userId: string): Promise<Round | null> {
+  const r = await latest(userId);
+  return r ? roundView(r) : null;
+}
 
-export async function best(userId) {
-  const { rows } = await pool.query(
+export async function best(userId: string): Promise<Record<string, number>> {
+  const { rows } = await db.query<{ level: number; score: number }>(
     `select level, max((select count(*) from unnest(answers) a where a = 0))::int as score
      from round where user_id = $1 and finished_at is not null and not retry group by level`, [userId]);
   return Object.fromEntries(rows.map((r) => [r.level, r.score]));
 }
 
-export async function start(userId, level, retry) {
+export async function start(userId: string, level: number, retry: boolean): Promise<Round> {
   const last = await latest(userId);
-  let qids = [];
+  let qids: number[] = [];
   if (retry && last?.finished_at) {
     qids = shuffle(last.qids.filter((_, n) => last.answers[n] !== 0));
     level = last.level;
@@ -53,25 +86,25 @@ export async function start(userId, level, retry) {
   const isRetry = qids.length > 0;
   if (!isRetry) {
     // Anything you haven't got right yet comes first, then what you've got right least often.
-    const { rows } = await pool.query(
+    const { rows } = await db.query<{ qid: number; known: number }>(
       `select qid, case when (array_agg(ok order by at desc))[1] then count(*) filter (where ok) else 0 end::int as known
        from answer where user_id = $1 group by qid`, [userId]);
     const known = new Map(rows.map((r) => [r.qid, r.known]));
     qids = shuffle(shuffle(ofLevel(level)).sort((a, b) => (known.get(a) || 0) - (known.get(b) || 0)).slice(0, SIZE));
   }
-  await pool.query("delete from round where user_id = $1 and finished_at is null", [userId]);
-  const { rows } = await pool.query(
+  await db.query("delete from round where user_id = $1 and finished_at is null", [userId]);
+  const { rows } = await db.query<RoundRow>(
     "insert into round (user_id, level, retry, qids, ord) values ($1, $2, $3, $4, $5) returning *",
     [userId, level, isRetry, qids, JSON.stringify(newOrder(qids))]);
   return roundView(rows[0]);
 }
 
 // Returns null if that question isn't the next one, for example because another device got there first.
-export async function answer(userId, roundId, n, pick) {
-  const { rows: [r] } = await pool.query("select * from round where id = $1 and user_id = $2", [roundId, userId]);
+export async function answer(userId: string, roundId: string, n: number, pick: number): Promise<Item | null> {
+  const { rows: [r] } = await db.query<RoundRow>("select * from round where id = $1 and user_id = $2", [roundId, userId]);
   if (!r || n >= r.qids.length) return null;
   const choice = r.ord[n][pick];
-  const { rowCount } = await pool.query(
+  const { rowCount } = await db.query(
     `with upd as (
        update round set answers = array_append(answers, $3::int),
          finished_at = case when cardinality(answers) + 1 = cardinality(qids) then now() end
@@ -84,8 +117,8 @@ export async function answer(userId, roundId, n, pick) {
 }
 
 // Each question counts once per period: 1 point for basics, 2 for everyday, 3 for deep. Ties go to whoever got there first.
-export async function board(userId, week) {
-  const { rows } = await pool.query(
+export async function board(userId: string | undefined, week: boolean): Promise<BoardRow[]> {
+  const { rows } = await db.query<Omit<BoardRow, "me"> & { me: boolean | null }>(
     `with firsts as (
        select user_id, qid, min(at) as at from answer
        where ok and not retry and ($1::boolean is false or at >= date_trunc('week', now() at time zone 'UTC') at time zone 'UTC')
@@ -101,4 +134,4 @@ export async function board(userId, week) {
   return rows.map((r) => ({ ...r, me: Boolean(r.me) }));
 }
 
-export const forget = (userId) => pool.query('delete from "user" where id = $1', [userId]);
+export const forget = (userId: string) => db.query('delete from "user" where id = $1', [userId]);
