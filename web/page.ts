@@ -90,6 +90,7 @@ async function explain(e: unknown): Promise<string> {
     return "You've been signed out. Sign in to pick up where you left off.";
   }
   if (status === 409) return catchUp();
+  if (status === 429) return "Too many requests. Wait a few minutes and try again."; // from Vercel's firewall, not our API
   if (status < 0) console.error(e);
   const what = status < 0 ? "Something went wrong" : (e as ApiError).message;
   if (!round) return what + ". Pick a level to try again."; // there's nothing else on the page yet

@@ -9,7 +9,7 @@ const HTML = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 const NOTE = "Saved progress isn't available right now, so this round is only practice and won't be saved.";
 
 // How a request can go wrong. "lost" does what was asked, but the reply never arrives. "late" replies when deliver() is called.
-type Failure = "offline" | "lost" | "late" | "silent" | "garbled" | 401 | 500;
+type Failure = "offline" | "lost" | "late" | "silent" | "garbled" | 401 | 429 | 500;
 type Open = { wait: number; timeOut: () => void };
 
 let visits = 0;
@@ -58,6 +58,7 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     if (failure === "offline") throw new TypeError("Failed to fetch");
     if (failure === "silent") return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
     if (failure === "garbled") return new Response("<h1>Welcome to the hotel wifi</h1>");
+    if (failure === 429) return new Response("Too Many Requests", { status: 429 }); // Vercel's firewall, so not in our format
     if (typeof failure === "number") return Response.json({ error: "Something went wrong" }, { status: failure });
     const [status, body] = reply(request, init.body && JSON.parse(init.body));
     if (failure === "lost") throw new TypeError("Failed to fetch");
@@ -344,6 +345,26 @@ test("a reply that isn't from the quiz counts as not reaching it", async () => {
   page.server.fail = always("garbled");
   await page.pick(0);
   assert.equal(page.message(), "Can't reach the server. Check your connection and try again.");
+});
+
+test("someone who is rate limited is told to wait, and can carry on afterwards", async () => {
+  const wait = "Too many requests. Wait a few minutes and try again.";
+  const page = await visit({ user: true });
+  page.server.fail = always(429);
+  await page.pick(0);
+  assert.equal(page.message(), wait);
+  await page.tap('[data-l="1"]');
+  assert.equal(page.message(), wait);
+  assert.equal(page.note(), "", "practice would be blocked too, so it isn't offered");
+  page.server.fail = () => undefined;
+  await page.pick(0);
+  assert.equal(page.text("#v"), "Correct");
+
+  const refreshed = await visit({ user: true, fail: always(429) });
+  assert.equal(refreshed.message(), wait);
+  refreshed.server.fail = () => undefined;
+  await refreshed.tap('[data-l="1"]');
+  assert.equal(refreshed.question(), "round-1 question 0");
 });
 
 test("an answer whose reply was lost can be sent again", async () => {

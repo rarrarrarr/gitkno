@@ -79,4 +79,6 @@ Better Auth's tables aren't in here. It creates and updates them itself, just be
 
 Signed-out visitors see a leaderboard that can be up to 15 minutes old. That lets the database sleep, since Neon Free limits how long it can be awake each month. Signed-in users always see live scores.
 
+A rate limit in the Vercel project's Firewall settings, not in this repository, watches for more than 400 requests to `/api` in 10 minutes from one address. It only logs them for now. If it's ever set to block, the page asks the player to wait a few minutes. People on the same Wi-Fi usually share an address, so raise the limit before a whole class uses the quiz.
+
 Answers are checked on the server, so nobody can post a made-up score. They can still look answers up.
