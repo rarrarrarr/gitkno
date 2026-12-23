@@ -136,8 +136,9 @@ export async function board(userId: string | undefined, week: boolean): Promise<
 }
 
 // Signed-out visitors share a saved copy. Neon only sleeps after 5 quiet minutes and has a monthly limit on time awake, so
-// without this, one bot could use up the month. The namespace is needed because Hobby projects share one cache.
-const cache = getCache({ namespace: "gitkno" });
+// without this, one bot could use up the month. Hobby projects share one cache, so the namespace
+// has the project's name. It also has the deployment, so that previews and newer code never see each other's copy.
+const cache = getCache({ namespace: `gitkno-${process.env.VERCEL_DEPLOYMENT_ID || "local"}` });
 const BOARD_SECONDS = 15 * 60;
 const boardKey = (week: boolean) => (week ? "board-week" : "board-all");
 

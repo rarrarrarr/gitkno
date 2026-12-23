@@ -69,6 +69,22 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
   const state = async (cookie: string) => (await (await call(cookie, "GET", "state")).json()) as { user: { name: string } | null; round: Round | null; best: Record<string, number> };
   const board = async (cookie: string, span = "week") => (await (await call(cookie, "GET", `board?span=${span}`)).json()) as BoardRow[];
 
+  test("preview builds add made-up players, and other builds don't", async () => {
+    const { PREVIEW_DATABASE_URL, VERCEL_ENV, ...normal } = process.env;
+    const players = async () => (await pool.query(`select 1 from "user"`)).rowCount;
+    execFileSync(process.execPath, ["migrate.ts"], { env: normal });
+    assert.equal(await players(), 0);
+
+    // Twice, because every build replaces them. The other database doesn't exist, so using it would fail.
+    const preview = { ...normal, VERCEL_ENV: "preview", PREVIEW_DATABASE_URL: url, DATABASE_URL: "postgres://x:x@production.invalid/x", GITHUB_CLIENT_ID: "" };
+    for (let i = 0; i < 2; i++) execFileSync(process.execPath, ["migrate.ts"], { env: preview });
+    assert.equal(await players(), 25);
+    const [week, all] = [await board(""), await board("", "all")];
+    assert.equal(week.length, 20);
+    assert.equal(new Set(all.map((r) => r.points)).size, 20, "everyone has a different score");
+    assert.ok(all[0].points > week[0].points);
+  });
+
   test("a round is saved, and answers stay hidden until given", async () => {
     const ann = await signUp("ann");
     assert.equal((await state(ann)).round, null);
