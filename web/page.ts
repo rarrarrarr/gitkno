@@ -10,14 +10,17 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 let user: State["user"] = null;
 let ready = false;
-let hasBoard = false;
+let hasBoard = true;
 let best: State["best"] = {};
 let round: Round | null = null; // items[n].picked is null until answered
 let i = 0; // the question on screen
 let busy = false;
 let level = 0;
 let span = "week";
+let stopgap = false; // practicing only because saved progress can't be reached
+let lost: { id: string; n: number; picks: number[] } | null = null; // answers that were sent, but may not have been saved
 
+// status is 0 if no proper reply came back.
 class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -25,19 +28,36 @@ class ApiError extends Error {
     this.status = status;
   }
 }
-async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch("/api/" + path, {
-    method,
-    headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => null);
+// The server gives up on the database after about 10 seconds, so its own error normally gets here first.
+async function api<T>(path: string, method = "GET", body?: unknown, wait = 15_000): Promise<T> {
+  const signal = AbortSignal.timeout(wait);
+  let res: Response | undefined;
+  let data;
+  try {
+    res = await fetch("/api/" + path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      signal,
+    });
+    data = await res.json();
+  } catch {
+    if (signal.aborted) throw new ApiError("The server is taking too long", 504);
+    if (!res || res.ok) throw new ApiError("Can't reach the server", 0);
+  }
   if (!res.ok) throw new ApiError(data?.error || "Something went wrong", res.status);
   return data;
 }
+const statusOf = (e: unknown) => (e instanceof ApiError ? e.status : -1);
+// The server is there but in trouble, most likely with the database. Practice doesn't need the database.
+const struggling = (e: unknown) => statusOf(e) >= 500;
+// The request may have worked even though it looks like it failed.
+const unclear = (e: unknown) => statusOf(e) === 0 || struggling(e);
 
+const STOPGAP = "Saved progress isn't available right now, so this round is only practice and won't be saved.";
 const say = (text: string) => {
-  $("s").textContent = text;
+  const full = text || (stopgap ? STOPGAP : "");
+  if ($("s").textContent !== full) $("s").textContent = full;
 };
 // Runs one request at a time and explains a failure in the page.
 async function run(fn: () => Promise<void>): Promise<void> {
@@ -47,20 +67,36 @@ async function run(fn: () => Promise<void>): Promise<void> {
   try {
     await fn();
   } catch (e) {
-    const status = e instanceof ApiError ? e.status : 0;
-    if (status === 409) {
-      await load();
-      say("You answered that one on another device, so here's where you are now.");
-    } else if (status === 401) {
-      user = null;
-      await load();
-      say("You've been signed out. Sign in to pick up where you left off.");
-    } else {
-      say(status ? (e as ApiError).message + ". Try again." : "Can't reach the server. Check your connection and try again.");
-    }
+    say(await explain(e));
   } finally {
     busy = false;
   }
+}
+// Must never throw, or the page would stay silent about the failure.
+async function explain(e: unknown): Promise<string> {
+  const status = statusOf(e);
+  if (status === 401) {
+    await leave();
+    return "You've been signed out. Sign in to pick up where you left off.";
+  }
+  if (status === 409) return catchUp();
+  if (status < 0) console.error(e);
+  const what = status < 0 ? "Something went wrong" : (e as ApiError).message;
+  if (!round) return what + ". Reload the page to try again."; // there's nothing on the page to tap yet
+  return what + (status ? ". Try again." : ". Check your connection and try again.");
+}
+// The server says the question on screen was already answered.
+async function catchUp(): Promise<string> {
+  const id = round?.id;
+  try {
+    await enter(await api<State>("state"));
+  } catch {
+    return "That question was already answered, but your progress didn't load. Try again.";
+  }
+  board();
+  if (round!.id !== id) return "That round has ended, so here's where you are now.";
+  if (i < answered(round!)) return "Your earlier answer was saved after all, so that's the one that counts.";
+  return "You answered that one in another tab or on another device, so here's where you are now.";
 }
 
 const right = (q: Item) => q.picked !== null && q.picked === q.right;
@@ -68,44 +104,108 @@ const answered = (r: Round) => r.items.filter((q) => q.picked !== null).length;
 const practice = () => api<Round>("practice?level=" + level);
 const newRound = (retry?: true) => api<Round>("round", "POST", { level, retry });
 
-function open(r: Round): void {
+function open(r: Round, unsaved = false): void {
   round = r;
   level = r.level;
+  stopgap = unsaved;
   i = answered(r);
+  // If an answer was saved but its reply got lost, go back to that question to show how it went.
+  if (lost && lost.id === r.id && i > lost.n && lost.picks.includes(r.items[lost.n].picked!)) i = lost.n;
+  lost = null;
+  say("");
   show();
 }
-async function load(): Promise<void> {
-  const s = await api<State>("state");
+function header(): void {
+  $("in").hidden = !!user || !ready;
+  $("me").hidden = !user;
+  $("who").textContent = user ? "Signed in as " + user.name : "";
+}
+function take(s: State): void {
   user = s.user;
   ready = s.ready;
   hasBoard = s.board;
   best = s.best;
-  $("in").hidden = !!user || !ready;
-  $("me").hidden = !user;
-  $("who").textContent = user ? "Signed in as " + user.name : "";
-  if (s.round) open(s.round);
-  else if (user) open(await newRound());
-  else if (!round || round.id) open(await practice());
+  header();
 }
-const fresh = async () => open(user ? await newRound() : await practice());
+async function enter(s: State): Promise<void> {
+  take(s);
+  if (s.round) open(s.round);
+  else if (user) await begin();
+  else if (!round || round.id) open(await practice());
+  else {
+    stopgap = false;
+    say("");
+  }
+}
+async function load(): Promise<void> {
+  let s: State;
+  try {
+    s = await api<State>("state");
+  } catch (e) {
+    if (!struggling(e)) throw e;
+    if (!round || round.id) open(await practice(), true);
+    return;
+  }
+  await enter(s);
+}
+async function begin(): Promise<void> {
+  try {
+    open(await newRound());
+  } catch (e) {
+    if (!struggling(e)) throw e;
+    open(await practice(), true);
+  }
+}
+async function fresh(): Promise<void> {
+  if (stopgap) {
+    // Is saved progress back? This doesn't wait long, so that practice stays quick while it isn't.
+    const s = await api<State>("state", "GET", undefined, 3000).catch((e) => {
+      if (struggling(e)) return null;
+      throw e;
+    });
+    if (!s) return open(await practice(), true);
+    take(s);
+    board();
+    if (s.round && answered(s.round) < s.round.items.length) {
+      open(s.round);
+      return say("Your saved progress is back, so here's the round you'd started.");
+    }
+  }
+  if (user) await begin();
+  else open(await practice());
+}
 async function again(): Promise<void> {
-  if (user) return open(await newRound(true));
-  const missed = round!.items.filter((q) => !right(q));
-  open({ ...round!, retry: true, items: missed.map((q) => ({ ...q, picked: null })) });
+  const r = round!;
+  if (r.id) {
+    try {
+      return open(await newRound(true));
+    } catch (e) {
+      if (!struggling(e)) throw e;
+    }
+  }
+  const missed = r.items.filter((q) => !right(q));
+  open({ ...r, id: null, retry: true, items: missed.map((q) => ({ ...q, picked: null })) }, stopgap || !!r.id);
 }
 async function answer(pick: number): Promise<void> {
   const q = round?.items[i];
   if (!round || !q || q.picked !== null) return;
   const r = round;
   await run(async () => {
-    if (r.id) r.items[i] = await api<Item>("answer", "POST", { round: r.id, n: i, pick });
-    else q.picked = pick;
+    if (r.id) {
+      try {
+        r.items[i] = await api<Item>("answer", "POST", { round: r.id, n: i, pick });
+      } catch (e) {
+        if (unclear(e)) lost = { id: r.id, n: i, picks: [...(lost?.picks ?? []), pick] };
+        throw e;
+      }
+      lost = null;
+    } else q.picked = pick;
     const finished = answered(r) === r.items.length;
-    if (finished && !r.retry) best[level] = Math.max(best[level] || 0, r.items.filter(right).length);
+    if (finished && !r.retry && !stopgap) best[level] = Math.max(best[level] || 0, r.items.filter(right).length);
     show();
     $("next").focus({ preventScroll: true });
     $("w").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
-    if (user && finished) board();
+    if (r.id && finished) board();
   });
 }
 
@@ -210,6 +310,8 @@ async function board(): Promise<void> {
     }).join("");
     $("bs").textContent = rows.length ? "" : "No scores yet. The first one is yours to take.";
   } catch {
+    if (want !== span) return;
+    $("bl").innerHTML = "";
     $("bs").textContent = "Couldn't load the leaderboard.";
   }
 }
@@ -218,23 +320,39 @@ async function signIn(): Promise<void> {
   const { url } = await api<{ url: string }>("auth/sign-in/social", "POST", { provider: "github", callbackURL: "/", errorCallbackURL: "/" });
   location.href = url;
 }
+// For someone who is no longer signed in, whether or not the rest of the page can be updated.
+async function leave(): Promise<void> {
+  user = null;
+  header();
+  await load().catch(() => {});
+  board();
+}
 async function signOut(): Promise<void> {
   await api("auth/sign-out", "POST", {});
-  round = null;
-  await load();
-  board();
+  await leave();
+  say("You're signed out.");
   toTop();
 }
 let sure = false; // the delete button has been tapped once
-async function deleteAccount(): Promise<void> {
-  await api("me", "DELETE");
-  await api("auth/sign-out", "POST", {}).catch(() => {});
-  round = null;
-  await load();
-  await board();
+let maybeDeleted = false; // a delete was sent, but may not have worked
+function resetDelete(): void {
   sure = false;
   $("del").textContent = "Delete my account";
-  say("Your account and scores are deleted.");
+}
+async function deleteAccount(): Promise<void> {
+  let done = "Your account and scores are deleted.";
+  try {
+    await api("me", "DELETE");
+  } catch (e) {
+    if (unclear(e)) maybeDeleted = true;
+    if (!maybeDeleted || statusOf(e) !== 401) throw e;
+    done = "You're signed out, most likely because your first try did delete your account.";
+  }
+  maybeDeleted = false;
+  await api("auth/sign-out", "POST", {}).catch(() => {});
+  await leave();
+  resetDelete();
+  say(done);
   toTop();
 }
 async function changeLevel(to: number): Promise<void> {
@@ -252,10 +370,7 @@ const toTop = () => scrollTo(0, 0);
 document.addEventListener("click", (e) => {
   const b = (e.target as Element).closest("button");
   if (!b) return;
-  if (b.id !== "del" && sure) {
-    sure = false;
-    $("del").textContent = "Delete my account";
-  }
+  if (b.id !== "del" && sure) resetDelete();
   if (b.dataset.l) run(() => changeLevel(+b.dataset.l!));
   else if (b.dataset.j) answer(+b.dataset.j);
   else if (b.id === "next") {
@@ -282,21 +397,41 @@ document.addEventListener("click", (e) => {
 addEventListener("keydown", (e) => {
   if (/^[1-4]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) answer(+e.key - 1);
 });
-// Coming back to the tab picks up answers given on another device.
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !user || busy) return;
-  run(async () => {
-    const s = await api<State>("state");
-    if (s.user && s.round && (s.round.id !== round!.id || answered(s.round) !== answered(round!))) {
-      best = s.best;
-      open(s.round);
-    }
-  });
+const start = () => run(async () => {
+  try {
+    await load();
+  } finally {
+    board();
+  }
 });
+// Coming back to the tab, or back online, picks up answers given on another device and anything that didn't load before.
+// It happens in the background, so it doesn't hold up an answer, and what it finds is dropped if the player got there first.
+async function checkIn(): Promise<void> {
+  if (document.visibilityState !== "visible" || busy) return;
+  if (!round) return start();
+  const r = round;
+  const k = answered(r);
+  if (stopgap ? k : !r.id) return;
+  const s = await api<State>("state").catch(() => null);
+  if (!s || busy || round !== r || answered(r) !== k) return;
+  if (stopgap) {
+    return run(async () => {
+      await enter(s);
+      board();
+      if (user && !stopgap) say("Your saved progress is back.");
+    });
+  }
+  if (s.user && s.round && (s.round.id !== r.id || answered(s.round) !== k)) {
+    best = s.best;
+    open(s.round);
+  }
+}
+document.addEventListener("visibilitychange", checkIn);
+addEventListener("online", checkIn);
 new ResizeObserver(draw).observe($("g"));
 
 const failed = new URLSearchParams(location.search).has("error");
 if (failed) history.replaceState(null, "", "/");
-run(async () => { await load(); board(); }).then(() => {
-  if (failed) say("GitHub sign-in didn't finish. Try again.");
+start().then(() => {
+  if (failed && round) say("GitHub sign-in didn't finish. Try again.");
 });

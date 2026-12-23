@@ -11,11 +11,18 @@ const cookie = `better-auth.session_token=${encodeURIComponent(`x.${createHmac("
 const LOGGED_IN = Buffer.from([82, 0, 0, 0, 8, 0, 0, 0, 0, 90, 0, 0, 0, 5, 73]); // Postgres for "welcome, ready for a query"
 
 let letIn = false;
+let hangUp = false;
 const sockets = new Set<Socket>();
 const database = createServer((socket) => {
   sockets.add(socket);
   socket.on("error", () => {});
-  if (letIn) socket.once("data", () => socket.write(LOGGED_IN));
+  socket.resume(); // otherwise it wouldn't notice the other end closing
+  if (letIn) {
+    socket.once("data", () => {
+      socket.write(LOGGED_IN);
+      if (hangUp) socket.once("data", () => socket.destroy());
+    });
+  }
 });
 let visit: () => Promise<Response>;
 
@@ -57,8 +64,16 @@ for (const [name, accepts] of [["never lets anyone in", false], ["never answers 
       const seconds = await secondsUntilDone(request, pause);
       assert.ok(seconds > 1 && seconds <= 10, `took ${seconds} seconds`);
       assert.equal((await request).status, 500);
+      await pause(100);
+      assert.ok([...sockets].every((s) => s.closed), "a stuck connection must not be kept for the next request");
     } finally {
       mock.timers.reset();
     }
   });
 }
+
+// An unhandled connection error would end the process, along with every other request it's working on. That fails this test.
+test("a database that hangs up in the middle of a question gives an error", async () => {
+  letIn = hangUp = true;
+  assert.equal((await visit()).status, 500);
+});

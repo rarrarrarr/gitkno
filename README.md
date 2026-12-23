@@ -45,7 +45,7 @@ GitHub allows one callback URL per OAuth app, so make a second app for `http://l
 
     npm test
 
-This checks the questions and practice mode, and runs in every Vercel build, so a failure stops the deploy. The sign-in, scoring and leaderboard tests need a throwaway Postgres on your computer, and are skipped without one. With Docker running:
+This checks the questions, practice mode and what the page does when something fails, and runs in every Vercel build, so a failure stops the deploy. The sign-in, scoring and leaderboard tests need a throwaway Postgres on your computer, and are skipped without one. With Docker running:
 
     docker run --rm -d -p 54329:5432 -e POSTGRES_PASSWORD=test postgres:18
 
