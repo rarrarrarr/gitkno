@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { after, before, beforeEach, describe, test } from "node:test";
 import type { Pool } from "pg";
-import type { BoardRow, Item, Round } from "../lib/quiz.ts";
+import type { BoardRow, Item, Round, State } from "../lib/api-types.ts";
 
 const url = process.env.TEST_DATABASE_URL;
 const SITE = "http://localhost:3000";
@@ -66,7 +66,7 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
       assert.ok(item.why);
     }
   }
-  const state = async (cookie: string) => (await (await call(cookie, "GET", "state")).json()) as { user: { name: string } | null; round: Round | null; best: Record<string, number> };
+  const state = async (cookie: string) => (await (await call(cookie, "GET", "state")).json()) as State;
   const board = async (cookie: string, span = "week") => (await (await call(cookie, "GET", `board?span=${span}`)).json()) as BoardRow[];
 
   test("preview builds add made-up players, and other builds don't", async () => {

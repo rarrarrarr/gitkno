@@ -37,7 +37,7 @@ Needs Node 22.18 or later and a database, such as a separate Neon branch.
     npm run migrate
     npm run dev
 
-The server code is TypeScript. Node runs it as it is, and Vercel compiles it. Neither checks the types, so run `npm run typecheck`, which also runs in every Vercel build.
+All the code is TypeScript. Node runs the server code as it is, Vercel compiles it, and esbuild prepares the page's script. None of them checks the types, so run `npm run typecheck`, which also runs in every Vercel build.
 
 GitHub allows one callback URL per OAuth app, so make a second app for `http://localhost:3000/api/auth/callback/github`.
 
@@ -55,8 +55,10 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 
 | File | What it does |
 |---|---|
-| `public/index.html` | The whole page |
+| `public/index.html` | The page and its styles |
+| `web/page.ts` | The page's script. The build turns it into `public/page.js`, which isn't committed |
 | `api/index.ts` | Every API route |
+| `lib/api-types.ts` | What the API sends to the page |
 | `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
 | `lib/auth.ts` | GitHub sign-in, using Better Auth |

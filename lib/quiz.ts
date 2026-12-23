@@ -1,25 +1,13 @@
 import { getCache } from "@vercel/functions";
+import type { BoardRow, Item, Round } from "./api-types.ts";
 import { QUESTIONS } from "./questions.ts";
 import { pool } from "./db.ts";
-
-// 0 is mixed, and 1 to 3 are the levels in questions.ts.
-export type Item = {
-  level: number;
-  text: string;
-  code: string;
-  options: string[];
-  picked: number | null;
-  right?: number; // right and why are left out until the answer is allowed to be known
-  why?: string;
-};
-export type Round = { id: string | null; level: number; retry: boolean; items: Item[] };
-export type BoardRow = { rank: number; points: number; name: string; image: string | null; me: boolean };
 
 // A row of the round table. See schema.sql.
 type RoundRow = {
   id: string;
   user_id: string;
-  level: number;
+  level: number; // 0 is mixed, and 1 to 3 are the levels in questions.ts
   retry: boolean;
   qids: number[];
   ord: number[][];
