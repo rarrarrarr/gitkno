@@ -140,6 +140,39 @@ describe("signed in", { skip: !url && "TEST_DATABASE_URL isn't set" }, () => {
     assert.equal((await call(ann, "POST", "answer", { round: round.id, n: 5, pick: 0 })).status, 409, "skipping ahead");
   });
 
+  test("sending the same answer again gives the same result and counts once", async () => {
+    const ann = await signUp("ann");
+    const round = await start(ann, 1);
+    const pick = (await key(round))[0];
+    const send = async (n: number, p: number) => call(ann, "POST", "answer", { round: round.id, n, pick: p });
+    const replies = await Promise.all([send(0, pick), send(0, pick), send(0, pick)]);
+    replies.push(await send(0, pick));
+    assert.deepEqual(replies.map((r) => r.status), [200, 200, 200, 200]);
+    const items = await Promise.all(replies.map((r) => r.json()));
+    for (const item of items) assert.deepEqual(item, items[0]);
+    assert.equal((await pool.query("select 1 from answer")).rowCount, 1);
+    assert.equal((await send(0, (pick + 1) % 4)).status, 409, "changing the answer");
+
+    assert.equal((await send(1, 0)).status, 200);
+    assert.equal((await send(0, pick)).status, 200, "an earlier answer, once more");
+    assert.equal((await board(ann))[0].points, 1 + Number((await state(ann)).round!.items[1].right === 0));
+  });
+
+  test("a round with questions this version doesn't know is replaced", async () => {
+    const ann = await signUp("ann");
+    for (const finished of [false, true]) {
+      const round = await start(ann, 1);
+      if (finished) await play(ann, round, 5);
+      await pool.query("update round set qids[10] = 9999 where id = $1", [round.id]);
+      assert.equal((await state(ann)).round, null);
+      assert.equal((await call(ann, "POST", "answer", { round: round.id, n: 9, pick: 0 })).status, 409);
+      const next = await start(ann, 1, true);
+      assert.equal(next.items.length, 10);
+      assert.equal(next.retry, false);
+      assert.equal((await state(ann)).round?.id, next.id);
+    }
+  });
+
   test("the leaderboard counts each question once, weighted by level", async () => {
     const [ann, bob] = [await signUp("ann"), await signUp("bob")];
     await play(ann, await start(ann, 1), 10);
