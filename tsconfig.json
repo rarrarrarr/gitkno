@@ -4,6 +4,7 @@
     "target": "esnext",
     "module": "nodenext",
     "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],  // lets Vercel find them too, since it compiles from another folder
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
