@@ -1,11 +1,12 @@
 // Runs the page's real script in a simulated browser against a made-up server, mostly to check what happens when things fail.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { Window } from "happy-dom";
+import { pageHtml, pageScript } from "../bundle.ts";
 import type { Item, Round, State } from "../lib/api-types.ts";
 
-const HTML = readFileSync(new URL("../public/index.html", import.meta.url), "utf8").replace(/<script[^]*?<\/script>|<link[^>]*>/g, "");
+const SCRIPT = await pageScript();
+const HTML = (await pageHtml()).replace(/<script[^]*?<\/script>|<link[^>]*>/g, "");
 const NOTE = "Saved progress isn't available right now, so this round is only practice and won't be saved.";
 
 // How a request can go wrong. "lost" does what was asked, but the reply never arrives. "late" replies when deliver() is called.
@@ -132,8 +133,7 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     },
   };
   // A new address each time, so that every test gets its own copy of the script.
-  const script = `../web/page.ts?visit=${++visits}`;
-  await import(script);
+  await import("data:text/javascript," + encodeURIComponent(`${SCRIPT}// visit ${++visits}`));
   await settle();
   return page;
 }
@@ -151,6 +151,31 @@ test("a signed-out round works from the first question to the retry", async () =
   assert.equal(page.text("#c"), "Question 1 of 2");
   assert.equal(page.question(), "practice question 1");
   assert.equal(page.server.log.some((r) => r.startsWith("POST")), false);
+});
+
+test("the page is there before its script runs, with nothing in it that depends on the player", () => {
+  assert.match(HTML, /<h1>Git knowledge quiz<\/h1>.*Mixed.*Leaderboard/s);
+  assert.match(HTML, /id="in" hidden.*id="me" class="row" hidden/s);
+  assert.doesNotMatch(HTML, /<!--app-->|aria-pressed="true">Mixed/);
+});
+
+test("after an answer, the next button is ready for the keyboard", async () => {
+  const page = await visit({ user: true });
+  await page.pick(0);
+  assert.equal(document.activeElement?.id, "next");
+});
+
+test("text from questions and players is never treated as HTML", async () => {
+  const page = await visit({ user: true });
+  page.server.round!.items[1].text = "What does `<b>` do in <i>this</i>?";
+  page.server.user = { name: "<img src=x>" };
+  await page.answer(0);
+  await page.comeBack();
+  page.server.round!.id = "another";
+  await page.comeBack();
+  assert.equal(page.question(), "What does <b> do in <i>this</i>?");
+  assert.equal(page.text("#p code"), "<b>");
+  assert.equal(document.querySelector("#p i, #p b, #who img"), null);
 });
 
 test("a signed-in round is saved, and the leaderboard updates at the end", async () => {

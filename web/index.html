@@ -17,8 +17,6 @@ button{font:inherit;color:inherit;cursor:pointer;min-height:44px;touch-action:ma
 /* Centered on the whole window, scrollbar included (that's what vw measures), so nothing moves sideways when one appears. */
 .in{max-width:720px;margin-left:max(0px,50vw - 360px);padding-inline:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>
 header{background:var(--hot);color:var(--dark);padding-block:18px 12px}
 h1{font-size:clamp(27px,7vw,48px);font-weight:800;line-height:1.05;margin:0}
 #top{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -31,13 +29,6 @@ h1{font-size:clamp(27px,7vw,48px);font-weight:800;line-height:1.05;margin:0}
 #lv :focus-visible{outline:3px solid #fff;outline-offset:-5px}
 #g{display:block;width:100%;height:128px;margin-top:8px}
 #g text{font:600 13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--dark)}
-</style>
-<header><div class="in">
-<div id="top"><h1>Git knowledge quiz</h1><button id="in" hidden>Sign in</button></div>
-<div id="lv" role="group" aria-label="Difficulty"><button data-l="0">Mixed</button><button data-l="1">Basics</button><button data-l="2">Everyday</button><button data-l="3">Deep</button></div>
-<svg id="g" role="img" aria-label="Your answers as a commit graph"></svg>
-</div></header>
-<style>
 main{padding-block:20px 40px}
 /* What sits below something that's still loading stays out of sight until then, so it's never seen jumping down. */
 main:has(#q:not([hidden]) #c:empty),#b:has(#bl:empty):has(#bs:empty)>.fine,#b:has(#bl:empty):has(#bs:empty)~#me{visibility:hidden}
@@ -76,16 +67,6 @@ body:has(#m:not(:empty)){padding-bottom:88px}
 #r li{padding:14px 0;border-top:1px solid var(--line)}
 #r ul{list-style:none;padding:0;margin:0}
 #r li p{margin:4px 0 0}#r .a{color:var(--go);font-weight:600}
-</style>
-<main class="in">
-<section id="q"><p id="n"><span id="c"></span><span id="t"></span></p><h2 id="p"></h2><pre id="k" hidden></pre><div id="o"></div>
-<div id="w" aria-live="polite" hidden><b id="v"></b><p id="e"></p><button class="big" id="next"></button></div></section>
-<section id="r" hidden></section>
-<p id="s" role="status"></p>
-<section id="b"><div class="row"><h2>Leaderboard</h2><div><button class="tab" id="week" aria-pressed="true">This week</button> <button class="tab" id="all" aria-pressed="false">All time</button></div></div>
-<ol id="bl"></ol><p class="fine" id="bs"></p>
-<p class="fine">Each question you get right counts once: 1 point for basics, 2 for everyday, 3 for deep. Weeks start Monday, UTC. Retries don't score.</p></section>
-<div id="me" class="row" hidden><span id="who" class="fine"></span><button id="out">Sign out</button><button id="del">Delete my account</button></div>
-</main>
-<p id="m" role="status"></p>
+</style></head><body>
+<div id="app"><!--app--></div>
 <script type="module" src="/page.js"></script></body></html>
