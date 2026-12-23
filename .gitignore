@@ -4,3 +4,5 @@ node_modules
 !.env.example
 .vercel
 public/
+test-results/
+playwright-report/
