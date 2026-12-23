@@ -13,5 +13,13 @@ export const pool = url
 
 if (pool) {
   pool.on("error", (e) => console.error("Idle database connection failed:", e.message));
+  // Better Auth borrows connections without listening for errors, and an error that nobody hears ends the whole process.
+  // Nothing is hidden by this, because the query that was running fails with the same error.
+  pool.on("connect", (client) => client.on("error", () => {}));
+  // It also gives them back after a query runs out of time, still waiting for the old reply. Closing them here stops the pool
+  // from handing them to the next request.
+  pool.on("release", (_error, client) => {
+    if (!(client as unknown as { readyForQuery: boolean }).readyForQuery) client.end().catch(() => {});
+  });
   attachDatabasePool(pool); // closes idle connections before Vercel suspends the function
 }
