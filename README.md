@@ -67,6 +67,10 @@ Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgr
 
 This plays the quiz in a real browser with [Playwright](https://playwright.dev), using Edge on Windows and Chrome elsewhere. It checks what the other tests can't see, such as the page jumping while it loads. It starts its own local server. Without `TEST_DATABASE_URL`, the tests that sign in are skipped. Don't run it at the same time as `npm test` with the same database.
 
+## Package updates
+
+Once a week, [Dependabot](https://docs.github.com/en/code-security/dependabot) opens pull requests for new versions of the packages and GitHub Actions, following `.github/dependabot.yml`. It waits until a version is 7 days old, because hijacked releases are usually found within days. `.npmrc` makes npm wait just as long, also for the packages that our packages use. Security fixes don't wait: Dependabot offers those as soon as they're known. Before merging a Better Auth update, sign in on its preview, because the tests can't sign in through GitHub.
+
 ## Changing the database
 
 Add a file to `migrations/` with the next number, such as `002_round-hints.sql`, and write the change in SQL. Each build runs the files that its database hasn't had yet, using [node-pg-migrate](https://salsita.github.io/node-pg-migrate/). If one fails, the whole run is undone and the deploy stops, so the live site stays as it was.
