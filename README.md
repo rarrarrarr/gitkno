@@ -70,7 +70,7 @@ Add a file to `migrations/` with the next number, such as `002_round-hints.sql`,
 - **Never edit a migration once it's on `main`.** Databases that already ran it won't run it again. Add a new one instead.
 - **Keep the live version working.** Migrations run during the build, while the old code is still in use. To remove or rename a column, first deploy code that doesn't use it, then remove it in a later pull request.
 - **Take a snapshot first** if the change touches existing data: in Neon, open the `gitkno` project, then Backup & Restore. The free plan keeps one manual snapshot, so delete the previous one first.
-- **Previews share one database.** If you edit a migration after its preview was built, or drop the branch, the preview database still has the old version. It only has made-up players, so run `drop schema public cascade; create schema public;` in the SQL Editor of the **`gitkno-preview`** project and redeploy the preview.
+- **Previews share one database.** If you edit a migration after its preview was built, or drop the branch, the preview database still has the old version. To reset it, run `drop schema public cascade; create schema public;` in the SQL Editor of the **`gitkno-preview`** project and redeploy the preview. That deletes the made-up players, which the build adds again, and any accounts from signing in on previews.
 
 Better Auth's tables aren't in here. It creates and updates them itself, just before these run.
 
