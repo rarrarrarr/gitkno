@@ -13,7 +13,11 @@ export const isRight = (q: Item) => q.picked !== null && q.picked === q.right;
 export const answered = (r: Round) => r.items.filter((q) => q.picked !== null).length;
 
 const WAITING = "Still trying…";
-const toTop = () => scrollTo(0, 0);
+// The second time is for when the page is still gliding down to an explanation, because browsers finish a bit of that first.
+const toTop = () => {
+  scrollTo(0, 0);
+  requestAnimationFrame(() => scrollTo(0, 0));
+};
 
 export class Quiz {
   user: State["user"] = null;

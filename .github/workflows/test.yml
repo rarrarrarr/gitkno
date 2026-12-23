@@ -37,3 +37,6 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
           PUBLISHED_COMMIT: HEAD^1
+      - run: npm run test:browser # in the Chrome that GitHub's machines come with
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres

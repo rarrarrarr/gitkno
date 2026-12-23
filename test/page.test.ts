@@ -85,6 +85,7 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     ResizeObserver: class { observe() {} },
     addEventListener: window.addEventListener.bind(window),
     scrollTo: () => {},
+    requestAnimationFrame: () => 0,
   });
 
   const settle = async () => {

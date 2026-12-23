@@ -63,6 +63,10 @@ This checks the questions, practice mode and what the page does when something f
 
 Then set `TEST_DATABASE_URL` to `postgres://postgres:test@localhost:54329/postgres` and run `npm test` again. GitHub Actions runs everything on each pull request.
 
+    npm run test:browser
+
+This plays the quiz in a real browser with [Playwright](https://playwright.dev), using Edge on Windows and Chrome elsewhere. It checks what the other tests can't see, such as the page jumping while it loads. It starts its own local server. Without `TEST_DATABASE_URL`, the tests that sign in are skipped. Don't run it at the same time as `npm test` with the same database.
+
 ## Changing the database
 
 Add a file to `migrations/` with the next number, such as `002_round-hints.sql`, and write the change in SQL. Each build runs the files that its database hasn't had yet, using [node-pg-migrate](https://salsita.github.io/node-pg-migrate/). If one fails, the whole run is undone and the deploy stops, so the live site stays as it was.

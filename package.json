@@ -8,6 +8,7 @@
   "scripts": {
     "build": "npm run typecheck && npm test && npm run page && node migrate.ts",
     "test": "node --test \"test/*.test.ts\"",
+    "test:browser": "playwright test",
     "dev": "node --env-file=.env dev.ts",
     "migrate": "node --env-file=.env migrate.ts",
     "typecheck": "tsc && tsc -p web",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.13",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
