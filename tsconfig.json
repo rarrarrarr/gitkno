@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,              // no enums or other syntax that Node can't strip
     "verbatimModuleSyntax": true
   },
-  "include": ["api", "lib", "*.ts"]
+  "include": ["api", "lib", "test", "*.ts"]
 }

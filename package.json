@@ -6,7 +6,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "npm run typecheck && node migrate.ts",
+    "build": "npm run typecheck && npm test && node migrate.ts",
+    "test": "node --test \"test/*.test.ts\"",
     "dev": "node --env-file=.env dev.ts",
     "migrate": "node --env-file=.env migrate.ts",
     "typecheck": "tsc"
