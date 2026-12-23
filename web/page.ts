@@ -352,14 +352,14 @@ function resetDelete(): void {
 async function deleteAccount(): Promise<void> {
   let done = "Your account and scores are deleted.";
   try {
-    await api("me", "DELETE");
+    await api("auth/delete-user", "POST", {});
   } catch (e) {
     if (unclear(e)) maybeDeleted = true;
     if (!maybeDeleted || statusOf(e) !== 401) throw e;
     done = "You're signed out, most likely because your first try did delete your account.";
   }
   maybeDeleted = false;
-  await api("auth/sign-out", "POST", {}).catch(() => {});
+  await api("auth/sign-out", "POST", {}).catch(() => {}); // clears the cookie, in case the reply that would have was lost
   await leave();
   resetDelete();
   say(done);

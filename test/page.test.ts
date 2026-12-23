@@ -42,7 +42,7 @@ async function visit(options: { user?: boolean; url?: string; fail?: (request: s
     if (route === "GET board") return [200, [{ rank: 1, points: 3, name: "bob", image: null, me: false }]];
     if (route === "POST auth/sign-out") return (server.user = null), [200, { success: true }];
     if (!server.user) return signedOut;
-    if (route === "DELETE me") return (server.user = null), [200, { ok: true }];
+    if (route === "POST auth/delete-user") return (server.user = null), [200, { success: true }];
     if (route === "POST round") {
       const missed = server.round?.items.filter((q) => q.picked !== 0).length;
       server.round = body.retry ? makeRound(server.round!.level, missed!, true) : makeRound(body.level, 10);
@@ -447,10 +447,10 @@ test("deleting an account never reports the wrong result", async () => {
     if (page.text("#del") === "Delete my account") await page.tap("#del");
     await page.tap("#del");
   };
-  page.server.fail = only("DELETE", "offline");
+  page.server.fail = only("POST auth/delete-user", "offline");
   await remove();
   assert.equal(page.message(), "Can't reach the server. Check your connection and try again.");
-  page.server.fail = only("DELETE", "lost");
+  page.server.fail = only("POST auth/delete-user", "lost");
   await remove();
   page.server.fail = () => undefined;
   await remove();

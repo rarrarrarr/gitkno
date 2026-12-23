@@ -2,7 +2,6 @@
 // never looks at DATABASE_URL and refuses anything that isn't on this computer.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,7 +74,7 @@ describe("migrations", { skip }, () => {
 
 describe("signed in", { skip }, () => {
   let pool: Pool;
-  let call: (cookie: string, method: string, path: string, body?: unknown, origin?: string) => Promise<Response>;
+  let call: (cookie: string, method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<Response>;
   let signUp: (name: string) => Promise<string>;
 
   before(async () => {
@@ -84,16 +83,20 @@ describe("signed in", { skip }, () => {
 
     pool = (await import("../lib/db.ts")).pool!;
     const { default: api } = await import("../api/index.ts");
-    const context = await (await import("../lib/auth.ts")).auth!.$context;
+    const { betterAuth } = await import("better-auth");
+    const { testUtils } = await import("better-auth/plugins");
+    // The same settings as the real one, plus a way to sign in without GitHub.
+    const { test: helpers } = await betterAuth({ ...(await import("../lib/auth.ts")).auth!.options, plugins: [testUtils()] }).$context;
 
-    call = (cookie, method, path, body, origin = SITE) =>
-      api.fetch(new Request(`${SITE}/api/${path}`, { method, headers: { cookie, origin }, body: body === undefined ? undefined : JSON.stringify(body) }));
-    // GitHub can't be part of a test, so this makes the user and the session cookie that signing in would.
+    call = async (cookie, method, path, body, headers) =>
+      api.fetch(new Request(`${SITE}/api/${path}`, {
+        method,
+        headers: { cookie, origin: SITE, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }));
     signUp = async (name) => {
       await pool.query(`insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") values ($1, $1, $2, true, now(), now())`, [name, `${name}@example.invalid`]);
-      const { token } = await context.internalAdapter.createSession(name);
-      const signature = createHmac("sha256", secret).update(token).digest("base64");
-      return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.${signature}`)}`;
+      return (await helpers.getAuthHeaders({ userId: name })).get("cookie")!;
     };
   });
   beforeEach(async () => {
@@ -289,7 +292,12 @@ describe("signed in", { skip }, () => {
     const round = await start(ann, 1);
     assert.equal((await call("", "POST", "round", { level: 1 })).status, 401);
     assert.equal((await call(ann.slice(0, -8) + "AAAAA%3D", "POST", "round", { level: 1 })).status, 401, "forged cookie");
-    assert.equal((await call(ann, "DELETE", "me", undefined, "https://evil.example")).status, 403);
+    const evil = { origin: "https://evil.example" };
+    assert.equal((await call(ann, "POST", "auth/delete-user", {}, evil)).status, 403);
+    // What a form on another site can send. Browsers don't let other sites send JSON.
+    assert.equal((await call(ann, "POST", "round", { level: 1 }, { ...evil, "content-type": "text/plain" })).status, 403);
+    assert.equal((await call(ann, "POST", "round", { level: 1 }, { "content-type": "text/plain" })).status, 400, "not sent as JSON");
+    assert.equal((await state(ann)).round?.id, round.id, "nothing changed");
     assert.equal((await call(ann, "POST", "round", { level: 9 })).status, 400);
     assert.equal((await call(ann, "POST", "round")).status, 400);
     for (const bad of [{ round: "x" }, { n: -1 }, { pick: 4 }, { pick: "0" }]) {
@@ -302,7 +310,10 @@ describe("signed in", { skip }, () => {
     await play(ann, await start(ann, 1), 5);
     await play(bob, await start(bob, 1), 5);
     assert.equal((await board("")).length, 2);
-    assert.equal((await call(ann, "DELETE", "me")).status, 200);
+    await pool.query(`update session set "createdAt" = now() - interval '50 days'`); // it must work long after signing in
+    const res = await call(ann, "POST", "auth/delete-user", {});
+    assert.equal(res.status, 200);
+    assert.ok(res.headers.getSetCookie().some((c) => /session_token=;.*Max-Age=0/i.test(c)), "signed out");
     assert.deepEqual((await board("")).map((r) => r.name), ["bob"], "gone from the saved leaderboard too");
     assert.equal((await state(ann)).user, null);
     for (const table of ["round", "answer", "session"]) {

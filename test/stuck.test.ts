@@ -33,7 +33,7 @@ before(async () => {
   Object.assign(process.env, { DATABASE_URL: `postgres://x:x@127.0.0.1:${port}/x`, BETTER_AUTH_URL: "http://localhost:3000", BETTER_AUTH_SECRET: secret });
   const { default: api } = await import("../api/index.ts");
   await (await import("../lib/auth.ts")).auth!.$context; // so that setup time isn't counted
-  visit = () => api.fetch(new Request("http://localhost:3000/api/state", { headers: { cookie } }));
+  visit = async () => api.fetch(new Request("http://localhost:3000/api/state", { headers: { cookie } }));
   mock.method(console, "error", () => {}); // the API logs each failure
 });
 after(() => {

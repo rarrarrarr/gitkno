@@ -80,14 +80,15 @@ Better Auth's tables aren't in here. It creates and updates them itself, just be
 |---|---|
 | `public/index.html` | The page and its styles |
 | `web/page.ts` | The page's script. The build turns it into `public/page.js`, which isn't committed |
-| `api/index.ts` | Every API route |
+| `api/index.ts` | Every API route, using Hono. Zod checks what the page sends |
 | `lib/api-types.ts` | What the API sends to the page |
 | `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
-| `lib/auth.ts` | GitHub sign-in, using Better Auth. Previews sign in by way of production |
+| `lib/auth.ts` | GitHub sign-in and account deletion, using Better Auth. Previews sign in by way of production |
 | `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
 | `migrations/`, `migrate.ts` | Changes to the tables, applied during each build that has a database |
 | `seed.ts` | Made-up players for previews |
+| `dev.ts` | The local server |
 
 Signed-out visitors see a leaderboard that can be up to 15 minutes old. That lets the database sleep, since Neon Free limits how long it can be awake each month. Signed-in users always see live scores.
 
