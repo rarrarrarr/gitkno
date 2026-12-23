@@ -9,13 +9,13 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1a100d);--ink:light-dark(#1d0a05,#fbeee9);--soft:light-dark(#f6efec,#2b1c17);--line:light-dark(#cdbbb4,#5d443b);--go:light-dark(#08703f,#5fd699);--gobg:light-dark(#dcf5e6,#113322);--no:light-dark(#b01c2e,#ff9a9a);--nobg:light-dark(#fde3e4,#471a1e);--hot:#f4623f;--dark:#1d0a05}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{overflow-y:scroll} /* a scrollbar that only appears once the page has loaded would nudge everything sideways */
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
 button{font:inherit;color:inherit;cursor:pointer;min-height:44px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
-.in{max-width:720px;margin:auto;padding-inline:16px}
+/* Centered on the whole window, scrollbar included (that's what vw measures), so nothing moves sideways when one appears. */
+.in{max-width:720px;margin-left:max(0px,50vw - 360px);padding-inline:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
@@ -54,7 +54,7 @@ pre{background:var(--soft);padding:12px 14px;border-radius:10px;overflow-x:auto;
 #w{margin-top:18px;scroll-margin:16px}
 #w b{font-size:20px}#w p{margin:4px 0 16px}
 #s{margin:20px 0 0;font-size:15px}
-#m{position:fixed;z-index:1;inset:auto 16px max(16px,env(safe-area-inset-bottom));max-width:688px;margin:auto;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:600;box-shadow:0 0 0 2px var(--bg)}
+#m{position:fixed;z-index:1;inset:auto 16px max(16px,env(safe-area-inset-bottom)) max(16px,50vw - 344px);max-width:688px;margin:0;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:600;box-shadow:0 0 0 2px var(--bg)}
 #m:empty{padding:0;box-shadow:none}
 body:has(#m:not(:empty)){padding-bottom:88px}
 #b{margin-top:44px;border-top:3px solid var(--ink);padding-top:18px}
