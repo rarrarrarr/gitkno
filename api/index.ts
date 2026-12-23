@@ -1,4 +1,5 @@
 // Every /api request lands here (see vercel.json).
+import { getSessionCookie } from "better-auth/cookies";
 import { auth, siteUrl } from "../lib/auth.ts";
 import * as quiz from "../lib/quiz.ts";
 
@@ -18,7 +19,8 @@ async function handle(req: Request): Promise<Response> {
     return int(level, 3) ? json(quiz.practice(level)) : fail(400, "Unknown level");
   }
 
-  const user = auth ? (await auth.api.getSession({ headers: req.headers }))?.user : null;
+  // Better Auth connects to the database on its first call, even for someone who isn't signed in, and that wakes Neon.
+  const user = auth && getSessionCookie(req) ? (await auth.api.getSession({ headers: req.headers }))?.user : null;
   if (route === "GET state") {
     const [round, best] = user ? await Promise.all([quiz.current(user.id), quiz.best(user.id)]) : [null, {}];
     return json({ ready: Boolean(auth), user: user ? { name: user.name, image: user.image } : null, round, best });
