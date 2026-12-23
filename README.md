@@ -15,7 +15,7 @@ Ten Git questions at a time, with GitHub sign-in, saved progress and a leaderboa
    - `BETTER_AUTH_SECRET`, a random string of 32 or more characters from a password manager
 6. **Redeploy** from the Deployments tab. The build creates the tables.
 
-Sign-in works on your main address only, not on preview deployments. If you add a custom domain, update both URLs in the OAuth app and redeploy.
+If you add a custom domain, update both URLs in the OAuth app and redeploy.
 
 ## Preview deployments
 
@@ -25,6 +25,18 @@ Every branch and pull request gets its own preview. Without more setup, previews
 2. In the Vercel project settings, add these for **Preview only**:
    - `PREVIEW_DATABASE_URL`, the second project's connection string
    - `BETTER_AUTH_SECRET`, a different random string from the production one
+
+To let people sign in on previews too:
+
+1. In the Vercel project settings, add `OAUTH_PROXY_SECRET` for **Production and Preview**. It's a new random string of 32 or more characters, the same in both.
+2. Add `GITHUB_CLIENT_ID` for Preview, with the same value as in production. Previews don't need `GITHUB_CLIENT_SECRET`.
+3. Redeploy production first, then the preview.
+
+GitHub only sends people back to the production address, so production finishes the sign-in and hands the profile to the preview, encrypted. This is Better Auth's [OAuth proxy](https://www.better-auth.com/docs/plugins/oauth-proxy). The account is saved in the preview database only.
+
+- **Keep the secret private.** With it, someone could sign in to a preview as anyone, or trick a player into sending them their GitHub profile and email address. They couldn't sign in to the live site with it, because production never accepts a profile from elsewhere.
+- **Leave Git Fork Protection on** in the Vercel project's settings, so that nobody else's pull request is built with these values unless you allow it.
+- **Changes to sign-in itself** can't be fully tried on a preview, because production's half is still the old version. That includes some Better Auth upgrades.
 
 Previews ignore `DATABASE_URL`. They all share the one preview database, and each preview build replaces the made-up players.
 
@@ -58,7 +70,7 @@ Add a file to `migrations/` with the next number, such as `002_round-hints.sql`,
 - **Never edit a migration once it's on `main`.** Databases that already ran it won't run it again. Add a new one instead.
 - **Keep the live version working.** Migrations run during the build, while the old code is still in use. To remove or rename a column, first deploy code that doesn't use it, then remove it in a later pull request.
 - **Take a snapshot first** if the change touches existing data: in Neon, open the `gitkno` project, then Backup & Restore. The free plan keeps one manual snapshot, so delete the previous one first.
-- **Previews share one database.** If you edit a migration after its preview was built, or drop the branch, the preview database still has the old version. It only has made-up players, so run `drop schema public cascade; create schema public;` in the SQL Editor of the **`gitkno-preview`** project and redeploy the preview.
+- **Previews share one database.** If you edit a migration after its preview was built, or drop the branch, the preview database still has the old version. To reset it, run `drop schema public cascade; create schema public;` in the SQL Editor of the **`gitkno-preview`** project and redeploy the preview. That deletes the made-up players, which the build adds again, and any accounts from signing in on previews.
 
 Better Auth's tables aren't in here. It creates and updates them itself, just before these run.
 
@@ -72,7 +84,7 @@ Better Auth's tables aren't in here. It creates and updates them itself, just be
 | `lib/api-types.ts` | What the API sends to the page |
 | `lib/quiz.ts` | Rounds, answer checking and leaderboard queries |
 | `lib/questions.ts` | The questions. Only add to the end, since saved answers refer to positions |
-| `lib/auth.ts` | GitHub sign-in, using Better Auth |
+| `lib/auth.ts` | GitHub sign-in, using Better Auth. Previews sign in by way of production |
 | `test/` | The tests. `.github/workflows/test.yml` runs them on GitHub |
 | `migrations/`, `migrate.ts` | Changes to the tables, applied during each build that has a database |
 | `seed.ts` | Made-up players for previews |
