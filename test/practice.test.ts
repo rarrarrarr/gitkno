@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { Round } from "../lib/api-types.ts";
 
-for (const k of ["VERCEL_ENV", "DATABASE_URL", "PREVIEW_DATABASE_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]) delete process.env[k];
+for (const k of ["VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL", "BETTER_AUTH_URL", "DATABASE_URL", "PREVIEW_DATABASE_URL", "BETTER_AUTH_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]) delete process.env[k];
 
 let get: (path: string, init?: RequestInit) => Promise<Response>;
 before(async () => {
