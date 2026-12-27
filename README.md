@@ -42,7 +42,7 @@ Previews ignore `DATABASE_URL`. They all share the one preview database, and eac
 
 ## Run it on your computer
 
-Needs Node 22.18 or later and a database, such as a separate Neon branch.
+Needs Node 26, the version Vercel uses, and a database, such as a separate Neon branch.
 
     npm install
     cp .env.example .env    # then fill it in
