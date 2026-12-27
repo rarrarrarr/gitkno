@@ -1,0 +1,3 @@
+# For mise (https://mise.jdx.dev): use Vercel's version of Node in this folder. Keep it the same as "engines" in package.json.
+[tools]
+node = "26"
